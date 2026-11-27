@@ -1,0 +1,12 @@
+{
+  "path": ["src"],
+  "pattern": "**/*.{ts,tsx}",
+  "ignore": ["**/*.d.ts"],
+  "minTokens": 50,
+  "threshold": 2,
+  "reporters": ["console", "markdown"],
+  "output": "report/jscpd",
+  "absolute": false,
+  "gitignore": true,
+  "exitCode": 1
+}

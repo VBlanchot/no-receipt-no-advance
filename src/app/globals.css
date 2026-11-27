@@ -1,0 +1,15 @@
+@import "tailwindcss";
+
+/* Teal (Kaspa) is reserved for on-chain state; everything else stays neutral. */
+@theme {
+  --color-bg: #0b0f14;
+  --color-text: #e6eaf0;
+  --color-muted: #8a97a6;
+  --color-kaspa: #49eacb;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
