@@ -19,6 +19,12 @@ const HOSTED = [
     keyName: "GOOGLE_API_KEY",
     header: { "x-goog-api-key": API_KEY },
   },
+  {
+    provider: "openai",
+    model: "gpt-6.1-terra",
+    keyName: "OPENAI_API_KEY",
+    header: { authorization: `Bearer ${API_KEY}` },
+  },
 ];
 
 /** A fetch that must never be reached: building a provider sends nothing. */
@@ -48,7 +54,7 @@ describe("providerFromEnv", () => {
     });
   });
 
-  it.each(["openai", "mistral", "ollama"])(
+  it.each(["mistral", "ollama"])(
     "refuses %s, which has no adapter, instead of silently answering from the seed",
     (provider) => {
       const env = loadEnv({ AI_PROVIDER: provider, AI_MODEL: "some-model" });

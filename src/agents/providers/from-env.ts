@@ -1,6 +1,7 @@
 import { anthropicProvider } from "@/agents/providers/anthropic";
 import { googleProvider } from "@/agents/providers/google";
 import type { KeyedAccess } from "@/agents/providers/json-api";
+import { openaiProvider } from "@/agents/providers/openai";
 import type { ProviderAdapter } from "@/agents/providers/provider";
 import type { Env } from "@/infrastructure/config/env";
 
@@ -35,7 +36,7 @@ type AdapterFactory = (env: Env, model: string, fetchFn: typeof fetch) => Provid
  * key of another provider is never sent to it.
  */
 function keyed(
-  keyName: "ANTHROPIC_API_KEY" | "GOOGLE_API_KEY",
+  keyName: Extract<keyof Env, `${string}_API_KEY`>,
   build: (access: KeyedAccess) => ProviderAdapter,
 ): AdapterFactory {
   return (env, model, fetchFn) => {
@@ -47,6 +48,7 @@ function keyed(
 const ADAPTERS: Partial<Record<AiProvider, AdapterFactory>> = {
   anthropic: keyed("ANTHROPIC_API_KEY", anthropicProvider),
   google: keyed("GOOGLE_API_KEY", googleProvider),
+  openai: keyed("OPENAI_API_KEY", openaiProvider),
 };
 
 /**

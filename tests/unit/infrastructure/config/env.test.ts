@@ -83,7 +83,7 @@ describe("loadEnv", () => {
     expect(() => loadEnv({ AI_PROVIDER: "acme" })).toThrow();
   });
 
-  it.each(["ANTHROPIC_API_KEY", "GOOGLE_API_KEY"])(
+  it.each(["ANTHROPIC_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY"])(
     "reads %s when there is one, and needs none",
     (name) => {
       expect(loadEnv({ [name]: "sk-test" })).toMatchObject({ [name]: "sk-test" });

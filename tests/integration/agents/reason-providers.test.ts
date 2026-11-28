@@ -6,6 +6,7 @@ import { RiskAssessment } from "@/domain/entities";
 import { loadEnv } from "@/infrastructure/config/env";
 
 import { assessmentJson } from "../../fixtures/batipro";
+import { chatCompletion } from "../../fixtures/chat-completion";
 import { answering } from "../../fixtures/provider-call";
 
 const API_KEY = "sk-test-0123456789";
@@ -32,6 +33,15 @@ const PROVIDERS = [
       },
     }),
     costMicroUsd: 10_500,
+  },
+  {
+    env: { AI_PROVIDER: "openai", AI_MODEL: "gpt-6.1-terra", OPENAI_API_KEY: API_KEY },
+    keyName: "OPENAI_API_KEY",
+    carry: (answer: unknown) => ({
+      ...chatCompletion(JSON.stringify(answer)),
+      usage: { prompt_tokens: 10_000, completion_tokens: 800 },
+    }),
+    costMicroUsd: 14_000,
   },
 ];
 
