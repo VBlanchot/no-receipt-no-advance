@@ -1,0 +1,22 @@
+/** Without a token the API refuses everything: say how to set one instead of a page of 401s. */
+export function SetupNotice({ title }: { readonly title: string }) {
+  return (
+    <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 p-8">
+      <h1 className="text-3xl font-bold">{title}</h1>
+      <p data-testid="setup-notice" className="text-frozen">
+        This page calls the API, and the API refuses every request while API_TOKEN is not set.
+      </p>
+      <ol className="list-inside list-decimal space-y-1 text-sm text-muted">
+        <li>
+          Copy <code className="font-mono">.env.example</code> to{" "}
+          <code className="font-mono">.env</code>.
+        </li>
+        <li>
+          Set <code className="font-mono">API_TOKEN</code> to a random value, for example the output
+          of <code className="font-mono">openssl rand -hex 32</code>.
+        </li>
+        <li>Restart the server, then reload this page.</li>
+      </ol>
+    </main>
+  );
+}

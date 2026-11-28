@@ -1,7 +1,7 @@
 /** The few building blocks every step of the demo is made of. */
 import type { ReactNode } from "react";
 
-import type { CaseRequest } from "@/app/demo/demo-api";
+import type { ApiRequest } from "@/app/api-client";
 import { kas, sompi } from "@/app/demo/format";
 import type { LedgerMode, Tone } from "@/app/demo/modes";
 import type { Demo, DemoAction } from "@/app/demo/use-demo-case";
@@ -114,7 +114,7 @@ export function Step({ number, title, waiting, children }: StepProps) {
 interface ActionButton {
   readonly action: DemoAction;
   readonly label: string;
-  readonly request: CaseRequest;
+  readonly request: ApiRequest;
 }
 
 interface ActionsProps {

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 
-import { askCase, type CaseJson, type CaseRequest, type CaseStep } from "@/app/demo/demo-api";
+import { type ApiRequest, askApi } from "@/app/api-client";
+import type { CaseJson, CaseStep } from "@/app/demo/demo-api";
 
 /** Everything the page can ask: opening the case, then its steps. */
 export type DemoAction = "submit" | CaseStep;
@@ -19,7 +20,7 @@ interface DemoState {
 
 export interface Demo extends DemoState {
   pick(demoCase: string): void;
-  send(action: DemoAction, request: CaseRequest): void;
+  send(action: DemoAction, request: ApiRequest): void;
 }
 
 const NOTHING_PICKED: DemoState = { picked: null, view: null, busy: null, refusal: null };
@@ -31,11 +32,11 @@ const NOTHING_PICKED: DemoState = { picked: null, view: null, busy: null, refusa
 export function useDemoCase(token: string): Demo {
   const [state, setState] = useState(NOTHING_PICKED);
 
-  const settle = async (action: DemoAction, request: CaseRequest) => {
-    const answer = await askCase({ fetchImpl: fetch, token }, request);
+  const settle = async (action: DemoAction, request: ApiRequest) => {
+    const answer = await askApi<CaseJson>({ fetchImpl: fetch, token }, request);
     setState((current) =>
       answer.ok
-        ? { ...current, busy: null, view: answer.view }
+        ? { ...current, busy: null, view: answer.answer }
         : { ...current, busy: null, refusal: { action, message: answer.message } },
     );
   };
