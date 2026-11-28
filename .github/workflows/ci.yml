@@ -15,6 +15,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Fetch the pinned Kaspa WASM SDK (SHA-256 verified; the covenant tests build real scripts)
+        run: npm run sdk:fetch
       - name: Quality gate (format, lint + SonarJS, types, duplication, dead code, unit tests + coverage)
         run: npm run quality
       - name: Install Playwright browser

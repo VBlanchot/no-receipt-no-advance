@@ -4,7 +4,7 @@ import { generateKeypair } from "../../../scripts/keygen.mjs";
 
 const privateKey = "ab".repeat(32);
 
-/** Stands in for the vendored WASM SDK, which is fetched on demand and absent on CI. */
+/** Stands in for the vendored WASM SDK: a fake shows whether a key was drawn, the real one cannot. */
 function fakeSdk() {
   const random = vi.fn(() => ({
     privateKey,
