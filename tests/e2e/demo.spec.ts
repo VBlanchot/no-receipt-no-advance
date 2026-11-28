@@ -17,7 +17,7 @@ test("lists the whole lifecycle and the ledger before any case is opened", async
   await expect(page.getByTestId("ledger-mode")).toContainText("simulated ledger");
   await expect(page.getByRole("button", { name: /FA-2026-/ })).toHaveCount(7);
   await expect(page.getByTestId("step-1")).toContainText("Pick one of the demo invoices");
-  await expect(page.getByTestId("step-6")).toContainText("Repayment or expiry");
+  await expect(page.getByTestId("step-6")).toContainText("The debtor pays, or the deadline passes");
 });
 
 test("walks the nominal invoice from its document to the repayment split", async ({ page }) => {
@@ -32,6 +32,11 @@ test("walks the nominal invoice from its document to the repayment split", async
   // 2. The decision, with every mode in sight (rule 7).
   await page.getByRole("button", { name: "Ask the AI for a decision" }).click();
   await expect(page.getByTestId("ai-score")).toHaveText("82");
+  // Each step opens with a plain sentence, so the story reads before the trace.
+  await expect(page.getByTestId("headline-3")).toHaveText(
+    "The rules grant 9 KAS, whatever the AI asked for.",
+  );
+  await expect(page.getByTestId("headline-5")).toContainText("simulated ledger");
   await expect(page.getByTestId("ledger-mode")).toContainText("mock");
   await expect(page.getByTestId("escrow-mode")).toContainText("payload");
   await expect(page.getByTestId("decision-source")).toContainText("seed");
