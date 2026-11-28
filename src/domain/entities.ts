@@ -5,7 +5,7 @@ import { CaseStatus, Decision, DecisionSource, EscrowMode } from "@/domain/enums
 const Text = z.string().min(1);
 
 /** SHA-256 digests and Kaspa transaction ids share one shape: 32 bytes in lower-case hex. */
-const Hash32 = z.string().regex(/^[0-9a-f]{64}$/, "Expected 32 bytes in lower-case hex.");
+export const Hash32 = z.string().regex(/^[0-9a-f]{64}$/, "Expected 32 bytes in lower-case hex.");
 
 /** A SIREN names a legal entity and is public, so it may travel in clear (rule 4). */
 const Siren = z.string().regex(/^\d{9}$/, "A SIREN is exactly 9 digits.");
