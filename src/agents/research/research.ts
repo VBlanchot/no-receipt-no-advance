@@ -155,18 +155,11 @@ export async function researchCompany(deps: ResearchDeps, siren: string): Promis
 }
 
 /**
- * The research of one financing case. The supplier is researched before the debtor, not at the
- * same time: Vane serves one search at a time. The trace says "cache" only when nothing was asked
- * live, and carries the date of the older of the two researches, so that a research taken from the
- * cache never looks fresher than it is.
+ * A receipt has room for one research trace, and a case has two companies. The trace says "cache"
+ * only when nothing was asked live, and carries the date of the older of the two researches, so
+ * that a research taken from the cache never looks fresher than it is.
  */
-export async function researchCase(
-  deps: ResearchDeps,
-  supplierSiren: string,
-  debtorSiren: string,
-): Promise<CaseResearch> {
-  const supplier = await researchCompany(deps, supplierSiren);
-  const debtor = await researchCompany(deps, debtorSiren);
+export function caseResearchOf(supplier: CompanyResearch, debtor: CompanyResearch): CaseResearch {
   const companies = [supplier, debtor];
   const facts = companies.flatMap((company) => company.facts);
   const older = Date.parse(supplier.queriedAt) <= Date.parse(debtor.queriedAt) ? supplier : debtor;
@@ -180,4 +173,17 @@ export async function researchCase(
     facts,
     failures: companies.flatMap((company) => company.failures),
   };
+}
+
+/**
+ * The research of one financing case. The supplier is researched before the debtor, not at the
+ * same time: Vane serves one search at a time.
+ */
+export async function researchCase(
+  deps: ResearchDeps,
+  supplierSiren: string,
+  debtorSiren: string,
+): Promise<CaseResearch> {
+  const supplier = await researchCompany(deps, supplierSiren);
+  return caseResearchOf(supplier, await researchCompany(deps, debtorSiren));
 }
