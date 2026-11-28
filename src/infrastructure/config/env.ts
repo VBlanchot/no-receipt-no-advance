@@ -35,6 +35,7 @@ const envSchema = z.object({
   AI_PROVIDER: z.enum(["anthropic", "google", "openai", "mistral", "ollama"]).optional(),
   AI_MODEL: z.string().optional(),
   ANTHROPIC_API_KEY: z.string().optional(),
+  GOOGLE_API_KEY: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

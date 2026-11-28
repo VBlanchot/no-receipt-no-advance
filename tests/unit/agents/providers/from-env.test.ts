@@ -3,7 +3,23 @@ import { describe, expect, it, vi } from "vitest";
 import { configuredModel, providerFromEnv } from "@/agents/providers/from-env";
 import { loadEnv } from "@/infrastructure/config/env";
 
-const API_KEY = "sk-ant-test-0123456789";
+const API_KEY = "sk-test-0123456789";
+
+/** One row per hosted provider: a model, the variable of its key, the header that carries it. */
+const HOSTED = [
+  {
+    provider: "anthropic",
+    model: "claude-sonnet-5-5",
+    keyName: "ANTHROPIC_API_KEY",
+    header: { "x-api-key": API_KEY },
+  },
+  {
+    provider: "google",
+    model: "gemini-3.8-flash",
+    keyName: "GOOGLE_API_KEY",
+    header: { "x-goog-api-key": API_KEY },
+  },
+];
 
 /** A fetch that must never be reached: building a provider sends nothing. */
 function unreachable() {
@@ -32,23 +48,7 @@ describe("providerFromEnv", () => {
     });
   });
 
-  it("binds the adapter to AI_MODEL, to the key and to the injected fetch", async () => {
-    const fetchFn = unreachable();
-    const env = loadEnv({
-      AI_PROVIDER: "anthropic",
-      AI_MODEL: "claude-sonnet-5-5",
-      ANTHROPIC_API_KEY: API_KEY,
-    });
-
-    const provider = providerFromEnv(env, fetchFn);
-    await provider?.complete({ system: "s", user: "u", schema: { type: "object" } }).catch(() => 0);
-
-    expect(provider?.model).toBe("claude-sonnet-5-5");
-    expect(fetchFn).toHaveBeenCalledTimes(1);
-    expect(fetchFn.mock.calls[0]?.[1]).toMatchObject({ headers: { "x-api-key": API_KEY } });
-  });
-
-  it.each(["google", "openai", "mistral", "ollama"])(
+  it.each(["openai", "mistral", "ollama"])(
     "refuses %s, which has no adapter, instead of silently answering from the seed",
     (provider) => {
       const env = loadEnv({ AI_PROVIDER: provider, AI_MODEL: "some-model" });
@@ -58,6 +58,35 @@ describe("providerFromEnv", () => {
       );
     },
   );
+});
+
+describe.each(HOSTED)("providerFromEnv, with $provider chosen", (hosted) => {
+  const { provider, model, keyName, header } = hosted;
+  const chosen = { AI_PROVIDER: provider, AI_MODEL: model };
+
+  it(`binds the adapter to AI_MODEL, to ${keyName} and to the injected fetch`, async () => {
+    const fetchFn = unreachable();
+
+    const adapter = providerFromEnv(loadEnv({ ...chosen, [keyName]: API_KEY }), fetchFn);
+    await adapter?.complete({ system: "s", user: "u", schema: { type: "object" } }).catch(() => 0);
+
+    expect(adapter).toMatchObject({ provider, model });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(fetchFn.mock.calls[0]?.[1]).toMatchObject({ headers: header });
+  });
+
+  it(`is null without ${keyName}, whatever other key is set: the seed answers`, () => {
+    const otherKeys = HOSTED.filter((other) => other !== hosted).map((other) => [
+      other.keyName,
+      API_KEY,
+    ]);
+    const fetchFn = unreachable();
+
+    const env = loadEnv({ ...chosen, ...Object.fromEntries(otherKeys) });
+
+    expect(providerFromEnv(env, fetchFn)).toBeNull();
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
 });
 
 describe("configuredModel", () => {

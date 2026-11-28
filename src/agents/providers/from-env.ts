@@ -1,4 +1,6 @@
 import { anthropicProvider } from "@/agents/providers/anthropic";
+import { googleProvider } from "@/agents/providers/google";
+import type { KeyedAccess } from "@/agents/providers/json-api";
 import type { ProviderAdapter } from "@/agents/providers/provider";
 import type { Env } from "@/infrastructure/config/env";
 
@@ -28,11 +30,23 @@ export function configuredModel(
 /** Builds the adapter of one provider, or null when its key is missing. */
 type AdapterFactory = (env: Env, model: string, fetchFn: typeof fetch) => ProviderAdapter | null;
 
+/**
+ * A hosted provider is usable only with its own key. Each one reads a single variable, so the
+ * key of another provider is never sent to it.
+ */
+function keyed(
+  keyName: "ANTHROPIC_API_KEY" | "GOOGLE_API_KEY",
+  build: (access: KeyedAccess) => ProviderAdapter,
+): AdapterFactory {
+  return (env, model, fetchFn) => {
+    const apiKey = env[keyName];
+    return apiKey === undefined ? null : build({ apiKey, model, fetch: fetchFn });
+  };
+}
+
 const ADAPTERS: Partial<Record<AiProvider, AdapterFactory>> = {
-  anthropic: (env, model, fetchFn) =>
-    env.ANTHROPIC_API_KEY === undefined
-      ? null
-      : anthropicProvider({ apiKey: env.ANTHROPIC_API_KEY, model, fetch: fetchFn }),
+  anthropic: keyed("ANTHROPIC_API_KEY", anthropicProvider),
+  google: keyed("GOOGLE_API_KEY", googleProvider),
 };
 
 /**

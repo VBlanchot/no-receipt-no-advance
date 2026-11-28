@@ -83,10 +83,11 @@ describe("loadEnv", () => {
     expect(() => loadEnv({ AI_PROVIDER: "acme" })).toThrow();
   });
 
-  it("reads the Anthropic key when there is one, and needs none", () => {
-    expect(loadEnv({ ANTHROPIC_API_KEY: "sk-ant-test" })).toMatchObject({
-      ANTHROPIC_API_KEY: "sk-ant-test",
-    });
-    expect(loadEnv({ ANTHROPIC_API_KEY: " " })).not.toHaveProperty("ANTHROPIC_API_KEY");
-  });
+  it.each(["ANTHROPIC_API_KEY", "GOOGLE_API_KEY"])(
+    "reads %s when there is one, and needs none",
+    (name) => {
+      expect(loadEnv({ [name]: "sk-test" })).toMatchObject({ [name]: "sk-test" });
+      expect(loadEnv({ [name]: " " })).not.toHaveProperty(name);
+    },
+  );
 });
