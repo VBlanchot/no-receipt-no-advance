@@ -32,6 +32,14 @@ export const assessmentJson = {
   suspiciousContent: false,
 };
 
+// The rate cap and the financier fee are left out on purpose: the policy defaults apply.
+export const policyJson = {
+  version: 1,
+  invoiceCapSompi: "5000000000000",
+  approvalThresholdSompi: "1000000000000",
+  supplierWhitelist: { [invoiceJson.supplierSiren]: SUPPLIER_ADDRESS },
+};
+
 export const researchJson = {
   engine: "vane",
   mode: "cache",

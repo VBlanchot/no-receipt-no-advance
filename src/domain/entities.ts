@@ -8,10 +8,12 @@ const Text = z.string().min(1);
 export const Hash32 = z.string().regex(/^[0-9a-f]{64}$/, "Expected 32 bytes in lower-case hex.");
 
 /** A SIREN names a legal entity and is public, so it may travel in clear (rule 4). */
-const Siren = z.string().regex(/^\d{9}$/, "A SIREN is exactly 9 digits.");
+export const Siren = z.string().regex(/^\d{9}$/, "A SIREN is exactly 9 digits.");
 
 /** Rule 5 applied to data: no mainnet address can enter a case. The SDK checks the checksum. */
-const TestnetAddress = z.string().regex(/^kaspatest:[a-z0-9]+$/, "Kaspa testnet addresses only.");
+export const TestnetAddress = z
+  .string()
+  .regex(/^kaspatest:[a-z0-9]+$/, "Kaspa testnet addresses only.");
 
 /** JSON and JCS (RFC 8785) cannot carry a bigint, so sompi travel as a canonical decimal string. */
 const SompiString = z.string().regex(/^(0|[1-9]\d*)$/, "Sompi are a canonical decimal string.");
@@ -23,6 +25,9 @@ export const Sompi = z
   .refine((sompi) => sompi > 0n, "An amount is strictly positive.");
 
 const Score = z.int().min(0).max(100);
+
+/** Rates and fees are whole basis points (1 bp = 0.01 %), so no ratio is ever a float. */
+export const Bps = z.int().min(0).max(10_000);
 
 /** (supplierSiren, number, debtorSiren) identifies an invoice: no second id to keep in sync. */
 export const Invoice = z.object({
@@ -39,7 +44,7 @@ export type Invoice = z.infer<typeof Invoice>;
 export const RiskAssessment = z.object({
   decision: Decision,
   score: Score,
-  advanceRateBps: z.int().min(0).max(10_000),
+  advanceRateBps: Bps,
   reasons: z.array(Text),
   findings: z.array(
     z.object({
