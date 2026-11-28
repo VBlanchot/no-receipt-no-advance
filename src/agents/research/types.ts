@@ -1,4 +1,6 @@
-import { Invoice, type RiskAssessment } from "@/domain/entities";
+import type { z } from "zod";
+
+import { Invoice, RiskAssessment } from "@/domain/entities";
 
 /** A company is researched by the SIREN written on the invoice: one definition of its shape. */
 export const Siren = Invoice.shape.supplierSiren;
@@ -12,8 +14,10 @@ export type Finding = RiskAssessment["findings"][number];
 /**
  * What a research source gives the risk agent: a statement, where it can be checked, and its date.
  * Sources never hand over raw text, so a page or a record cannot pass instructions to the model.
+ * A schema, derived from the finding, because cached facts are read back from a file.
  */
-export type ResearchFact = Omit<Finding, "severity">;
+export const ResearchFact = RiskAssessment.shape.findings.element.omit({ severity: true });
+export type ResearchFact = z.infer<typeof ResearchFact>;
 
 /**
  * The date of a fact whose source gives a current state and no event date: the day it was read.

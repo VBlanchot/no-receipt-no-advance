@@ -23,6 +23,7 @@
     "quality:full": "npm run quality && npm run test:e2e",
     "sdk:fetch": "node scripts/fetch-kaspa-sdk.mjs",
     "keygen": "node scripts/keygen.mjs",
+    "research:warm": "node --env-file-if-exists=.env scripts/warm-research.mjs",
     "prepare": "husky"
   },
   "lint-staged": {

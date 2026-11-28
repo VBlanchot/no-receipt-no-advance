@@ -36,7 +36,8 @@ interface WebResearch {
 }
 
 /** `model-missing`: this Vane does not list the configured model, and no other one is used. */
-type VaneFailure = SourceFailure | { readonly reason: "model-missing"; readonly model: string };
+export type VaneFailure =
+  SourceFailure | { readonly reason: "model-missing"; readonly model: string };
 
 const Model = z.object({ key: z.string() });
 const Providers = z.object({

@@ -110,13 +110,17 @@ function statements(identity: CompanyIdentity): string[] {
   ];
 }
 
+/** How a fact names its company. A company without a name here is named by its SIREN alone. */
+export function subjectOf({ siren, name }: Pick<CompanyIdentity, "siren" | "name">): string {
+  return name === null ? `SIREN ${siren}` : `${name} (SIREN ${siren})`;
+}
+
 /**
  * Every fact names its company, because the risk agent reads the supplier's and the debtor's facts
  * together. The date is the day of the lookup: the register gives a current state, not an event.
  */
 export function identityFacts(identity: CompanyIdentity, clock: () => Date): ResearchFact[] {
-  const siren = `SIREN ${identity.siren}`;
-  const subject = identity.name === null ? siren : `${identity.name} (${siren})`;
+  const subject = subjectOf(identity);
   const source = { sourceUrl: registryUrl(identity.siren), date: lookupDay(clock) };
   return statements(identity).map((statement) => ({
     fact: `${subject}: ${statement}.`,

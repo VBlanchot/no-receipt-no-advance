@@ -39,13 +39,14 @@ npm run dev          # → http://localhost:3000
 
 ## 📜 Scripts
 
-| Command                | Purpose                                                                       |
-| ---------------------- | ----------------------------------------------------------------------------- |
-| `npm run dev`          | Development server                                                            |
-| `npm run build`        | Production build                                                              |
-| `npm run quality`      | Quality gate: format, lint (SonarJS), types, duplication, dead code, coverage |
-| `npm run quality:full` | Quality gate plus end-to-end tests                                            |
-| `npm test`             | Unit tests (Vitest)                                                           |
-| `npm run test:e2e`     | End-to-end tests (Playwright)                                                 |
-| `npm run sdk:fetch`    | Fetch the pinned Kaspa WASM SDK into `vendor/` (SHA-256 verified)             |
-| `npm run keygen`       | Print a throwaway testnet keypair as JSON (needs `sdk:fetch` first)           |
+| Command                 | Purpose                                                                       |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| `npm run dev`           | Development server                                                            |
+| `npm run build`         | Production build                                                              |
+| `npm run quality`       | Quality gate: format, lint (SonarJS), types, duplication, dead code, coverage |
+| `npm run quality:full`  | Quality gate plus end-to-end tests                                            |
+| `npm test`              | Unit tests (Vitest)                                                           |
+| `npm run test:e2e`      | End-to-end tests (Playwright)                                                 |
+| `npm run sdk:fetch`     | Fetch the pinned Kaspa WASM SDK into `vendor/` (SHA-256 verified)             |
+| `npm run keygen`        | Print a throwaway testnet keypair as JSON (needs `sdk:fetch` first)           |
+| `npm run research:warm` | Cache the demo companies' research (official registers, then a local Vane)    |
