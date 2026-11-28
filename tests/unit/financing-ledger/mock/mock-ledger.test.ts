@@ -45,6 +45,10 @@ async function advanced() {
 }
 
 describe("MockLedger.lockFunds", () => {
+  it("says how it guards an advance before any fund is locked: by payload, not by script", () => {
+    expect(ledgerAt(BEFORE_DEADLINE).ledger.escrowMode).toBe("payload");
+  });
+
   it("says it is a mock, and never calls its escrow a covenant", async () => {
     const { ledger, escrow } = await funded();
 

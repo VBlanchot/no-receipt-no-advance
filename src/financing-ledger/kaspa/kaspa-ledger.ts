@@ -149,6 +149,8 @@ export class KaspaLedger<
   Key extends FinancierKey,
 > implements FinancingLedger {
   readonly mode = "kaspa";
+  /** "covenant" because it is one: the funds sit at the hash of a script, nowhere else (rule 7). */
+  readonly escrowMode = "covenant";
   private readonly deps: KaspaLedgerDeps<Tx, Utxo, Key>;
   private readonly financierAddress: string;
 
@@ -169,7 +171,7 @@ export class KaspaLedger<
     const { p2shAddress } = this.covenantOf(receipt, deadline);
     const advance = BigInt(receipt.output.advanceSompi);
     return {
-      mode: "covenant",
+      mode: this.escrowMode,
       address: p2shAddress,
       lockTxid: await this.pay(p2shAddress, advance + FEE_MARGIN_SOMPI),
       amount: advance,

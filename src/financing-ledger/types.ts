@@ -1,4 +1,5 @@
 import type { DecisionReceipt, Escrow } from "@/domain/entities";
+import type { EscrowMode } from "@/domain/enums";
 import type { Env } from "@/infrastructure/config/env";
 
 export interface TxRef {
@@ -22,6 +23,11 @@ export interface Anchor {
 export interface FinancingLedger {
   /** The backend selected by LEDGER, so the UI can always show which one is active (rule 7). */
   readonly mode: Env["LEDGER"];
+  /**
+   * How this ledger guards an advance, known before any fund is locked: a case shows it from its
+   * first answer, and it is the mode of every escrow the ledger returns (rule 7).
+   */
+  readonly escrowMode: EscrowMode;
   /**
    * No receipt, no address: the escrow is a commitment to the receipt, which already holds the
    * case, the capped amount and the supplier. Taking (caseId, amount) instead would let funds be

@@ -82,6 +82,7 @@ function refused(kind: Spend["kind"], why: string): Error {
  */
 export class MockLedger implements FinancingLedger {
   readonly mode = "mock";
+  readonly escrowMode = MOCK_ESCROW_MODE;
   private readonly now: () => Date;
   private readonly accounts = new Map<string, Account>();
   private readonly transactions = new Map<string, MockTransaction>();
@@ -102,7 +103,7 @@ export class MockLedger implements FinancingLedger {
     const lockTxid = txidOf("lock", address, funding, NO_PAYLOAD);
     // Parsed before anything is recorded: a zero amount or a malformed deadline locks nothing.
     const escrow = Escrow.parse({
-      mode: MOCK_ESCROW_MODE,
+      mode: this.escrowMode,
       address,
       lockTxid,
       amount: receipt.output.advanceSompi,

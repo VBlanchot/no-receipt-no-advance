@@ -40,6 +40,7 @@ function recordingLedger() {
   };
   const ledger: FinancingLedger = {
     mode: "mock",
+    escrowMode: "payload",
     lockFunds: async (receipt, deadline) => {
       calls.push(`lock seq ${receipt.seq} until ${deadline}`);
       return Escrow.parse({ ...escrowJson, amount: receipt.output.advanceSompi, deadline });

@@ -18,6 +18,7 @@ function ledgerDouble(): FinancingLedger {
   const tx: TxRef = { txid: TXID };
   return {
     mode: "mock",
+    escrowMode: "payload",
     lockFunds: async (from, deadline) => ({
       mode: "payload",
       address: ESCROW_ADDRESS,

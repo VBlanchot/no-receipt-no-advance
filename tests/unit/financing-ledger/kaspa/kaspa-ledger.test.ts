@@ -75,6 +75,10 @@ describe("KaspaLedger", () => {
     expectTypeOf<Sdk>().toExtend<Deps["sdk"]>();
   });
 
+  it("says its escrows are covenants before any fund is locked", () => {
+    expect(world().ledger.escrowMode).toBe("covenant");
+  });
+
   it("says it writes to Kaspa", () => {
     expect(world().ledger.mode).toBe("kaspa");
   });
