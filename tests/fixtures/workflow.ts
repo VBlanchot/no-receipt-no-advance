@@ -2,8 +2,9 @@
 import { RiskAssessment } from "@/domain/entities";
 import type { FinancingLedger } from "@/financing-ledger/types";
 import type { GovernancePolicy } from "@/governance/policy";
+import { SqlCaseStore } from "@/infrastructure/database/case-store";
 import { SqlInvoiceRegistry } from "@/infrastructure/database/invoice-registry";
-import type { AssessRisk, DecidedCase, RiskOpinion } from "@/workflows/decision";
+import type { AssessRisk, RiskOpinion } from "@/workflows/decision";
 import { FinancingWorkflow } from "@/workflows/financing";
 
 import { assessmentJson, researchFactsJson, researchJson } from "./batipro";
@@ -68,16 +69,18 @@ interface Setup {
 export async function buildWorkflow(setup: Setup) {
   const { assess, agent } = fakeAgent(setup.assessment);
   const database = await memoryDatabase();
-  const cases = new Map<string, DecidedCase>();
   const workflow = new FinancingWorkflow({
     ledger: setup.ledger,
     policy: setup.policy,
     assess,
     registry: new SqlInvoiceRegistry(database),
-    cases,
+    cases: new SqlCaseStore(database),
     hmacSecret: HMAC_SECRET,
     now: setup.now,
     random: countedRandom(),
   });
-  return { workflow, cases, agent };
+  /** The ids of the cases the store holds, as a test checks what was opened. */
+  const storedCases = async () =>
+    (await database.execute("SELECT id FROM cases ORDER BY id")).rows.map(({ id }) => id);
+  return { workflow, storedCases, agent };
 }

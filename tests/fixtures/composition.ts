@@ -7,7 +7,6 @@ import { memoryCache } from "@/agents/research/research-cache";
 import { Invoice } from "@/domain/entities";
 import { loadEnv } from "@/infrastructure/config/env";
 
-import { IN_MEMORY } from "./database";
 import { emptyReply } from "./research/bodacc";
 import { fakeServer, json } from "./research/fake-server";
 import { leonGrosse, registryReply } from "./research/recherche-entreprises";
@@ -66,14 +65,13 @@ export const RESEARCH_SOURCES: Routes = {
 
 /**
  * The wiring of a composition. Only `routes` exist on its network: any other request throws, and
- * every request is recorded, so "offline" is something a test can assert. Its database is in
- * memory unless the source names one.
+ * every request is recorded, so "offline" is something a test can assert.
  */
 export function wiringFor(source: Record<string, string>, routes: Routes = {}) {
   const server = fakeServer(routes);
   const log = { warn: vi.fn() };
   const wiring = {
-    env: loadEnv({ DATABASE_URL: IN_MEMORY, ...source }),
+    env: loadEnv(source),
     fetchImpl: server.fetchImpl,
     now: () => new Date(NOW),
     cache: memoryCache(),

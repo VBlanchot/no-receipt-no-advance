@@ -10,6 +10,7 @@ import { memoryCache } from "../../src/agents/research/research-cache.ts";
 import { assessRisk } from "../../src/agents/risk-agent.ts";
 import { DecisionReceipt } from "../../src/domain/entities.ts";
 import { CURRENT_POLICY } from "../../src/governance/policy.ts";
+import { SqlCaseStore } from "../../src/infrastructure/database/case-store.ts";
 import { openDatabase } from "../../src/infrastructure/database/database.ts";
 import { SqlInvoiceRegistry } from "../../src/infrastructure/database/invoice-registry.ts";
 import { FinancingWorkflow } from "../../src/workflows/financing.ts";
@@ -41,12 +42,13 @@ export async function demoWorkflow(ledger, now) {
       { provider: null, seedFor: seedAssessmentFor },
     );
   };
+  const database = await openDatabase({ DATABASE_URL: ":memory:" });
   return new FinancingWorkflow({
     ledger,
     policy: CURRENT_POLICY,
     assess,
-    registry: new SqlInvoiceRegistry(await openDatabase({ DATABASE_URL: ":memory:" })),
-    cases: new Map(),
+    registry: new SqlInvoiceRegistry(database),
+    cases: new SqlCaseStore(database),
     hmacSecret: randomBytes(HMAC_SECRET_BYTES).toString("hex"),
     now,
     random: randomBytes,

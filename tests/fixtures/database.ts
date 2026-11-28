@@ -1,8 +1,9 @@
-// The databases of the tests: libSQL in memory, gone with the test, or a file in a folder of its
-// own, for what two instances, or one before and after a restart, must share.
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+// The databases of the tests: libSQL in memory, gone with the test, or a file of its own, for what
+// two instances, or one before and after a restart, must share.
+import { mkdtemp } from "node:fs/promises";
 import { join } from "node:path";
+
+import { inject } from "vitest";
 
 import { openDatabase } from "@/infrastructure/database/database";
 
@@ -12,16 +13,9 @@ export function memoryDatabase() {
   return openDatabase({ DATABASE_URL: IN_MEMORY });
 }
 
-/**
- * Close every client on it before `remove`. Windows releases a closed SQLite file a moment later,
- * so the removal retries.
- */
+/** A new file in the folder of the run (see database-folder.ts), which removes it at the end. */
 export async function databaseFile() {
-  const folder = await mkdtemp(join(tmpdir(), "proofpay-"));
+  const folder = await mkdtemp(join(inject("databaseFolder"), "db-"));
   const url = `file:${join(folder, "proofpay.db")}`;
-  return {
-    url,
-    open: () => openDatabase({ DATABASE_URL: url }),
-    remove: () => rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }),
-  };
+  return { url, open: () => openDatabase({ DATABASE_URL: url }) };
 }

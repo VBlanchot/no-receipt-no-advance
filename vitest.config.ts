@@ -7,6 +7,7 @@ export default defineConfig({
     environment: "node",
     // The default is the developer's own database file: no test may write its cases there.
     env: { DATABASE_URL: ":memory:" },
+    globalSetup: ["tests/fixtures/database-folder.ts"],
     include: ["tests/unit/**/*.test.ts", "tests/integration/**/*.test.ts"],
     coverage: {
       provider: "v8",

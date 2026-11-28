@@ -105,9 +105,8 @@ describe("SqlInvoiceRegistry on a database file", () => {
     return new SqlInvoiceRegistry(database);
   }
 
-  afterEach(async () => {
+  afterEach(() => {
     clients.splice(0).forEach((client) => client.close());
-    await file.remove();
   });
 
   it("still refuses an invoice after a restart", async () => {

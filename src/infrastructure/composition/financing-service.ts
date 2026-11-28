@@ -16,7 +16,8 @@ import { CURRENT_POLICY, type GovernancePolicy } from "@/governance/policy";
 import { caseView } from "@/infrastructure/case-view";
 import { assessFromEnv, type AssessWiring } from "@/infrastructure/composition/assess";
 import { loadEnv } from "@/infrastructure/config/env";
-import { openDatabase } from "@/infrastructure/database/database";
+import { SqlCaseStore } from "@/infrastructure/database/case-store";
+import { type Database, openDatabase } from "@/infrastructure/database/database";
 import { SqlInvoiceRegistry } from "@/infrastructure/database/invoice-registry";
 import { createLogger } from "@/infrastructure/logger";
 import type { DecidedCase } from "@/workflows/decision";
@@ -34,10 +35,16 @@ export interface FinancingService {
 
 /**
  * One ledger, one invoice registry, one case store and one workflow over them, from what the
- * environment says. Without HMAC_SECRET a key is drawn here, so no default secret has to exist in
- * the repository: it lasts as long as the process.
+ * environment says, on the given database. Without HMAC_SECRET a key is drawn here, so no default
+ * secret has to exist in the repository: it lasts as long as the process.
+ *
+ * The database is opened by the caller, which owns it: the service of the process opens the one
+ * the environment names, and a test can close its own, or open the same file again to restart.
  */
-export async function buildFinancingService(wiring: AssessWiring): Promise<FinancingService> {
+export async function buildFinancingService(
+  wiring: AssessWiring,
+  database: Database,
+): Promise<FinancingService> {
   const { env, fetchImpl, now } = wiring;
   const ledger = await selectLedger({
     env,
@@ -46,13 +53,12 @@ export async function buildFinancingService(wiring: AssessWiring): Promise<Finan
     loadSdk: loadKaspaSdk,
   });
   const policy = CURRENT_POLICY;
-  const database = await openDatabase(env);
   const workflow = new FinancingWorkflow({
     ledger,
     policy,
     assess: assessFromEnv(wiring),
     registry: new SqlInvoiceRegistry(database),
-    cases: new Map(),
+    cases: new SqlCaseStore(database),
     hmacSecret: env.HMAC_SECRET ?? randomBytes(HMAC_SECRET_BYTES).toString("hex"),
     now,
     random: randomBytes,
@@ -79,15 +85,17 @@ declare global {
  */
 export function financingService(): Promise<FinancingService> {
   globalThis.nrnaFinancingService ??= Promise.resolve()
-    .then(() =>
-      buildFinancingService({
-        env: loadEnv(),
+    .then(async () => {
+      const env = loadEnv();
+      const wiring = {
+        env,
         fetchImpl: fetch,
         now: () => new Date(),
         cache: fileCache(),
         log: createLogger("financing"),
-      }),
-    )
+      };
+      return buildFinancingService(wiring, await openDatabase(env));
+    })
     .catch((failure: unknown) => {
       globalThis.nrnaFinancingService = undefined;
       throw failure;

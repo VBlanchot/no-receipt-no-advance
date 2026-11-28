@@ -25,6 +25,21 @@ const MIGRATIONS: readonly (readonly string[])[] = [
     // between two instances that check at the same moment.
     "CREATE TABLE IF NOT EXISTS invoices (id TEXT PRIMARY KEY) STRICT",
   ],
+  [
+    // What a case holds besides its receipts, as JSON with sompi as decimal strings.
+    `CREATE TABLE IF NOT EXISTS cases (
+      id TEXT PRIMARY KEY,
+      status TEXT NOT NULL,
+      body TEXT NOT NULL
+    ) STRICT`,
+    // Each receipt as the canonical JSON its hash is computed over, so it verifies after a reload.
+    `CREATE TABLE IF NOT EXISTS receipts (
+      case_id TEXT NOT NULL REFERENCES cases (id),
+      seq INTEGER NOT NULL,
+      body TEXT NOT NULL,
+      PRIMARY KEY (case_id, seq)
+    ) STRICT`,
+  ],
 ];
 
 /**

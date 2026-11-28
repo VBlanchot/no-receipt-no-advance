@@ -143,8 +143,8 @@ describe("financing lifecycle on the mock ledger", () => {
     expect(refused.status).toBe("REFUSED");
     expect(refused.receipt.output).toMatchObject({ decision: "refuse", advanceSompi: "0" });
     await expect(workflow.advance(refused.id)).rejects.toMatchObject(refusal("INVALID_TRANSITION"));
-    expect(workflow.getCase(refused.id)).toMatchObject({ status: "REFUSED", txids: {} });
-    expect(workflow.getCase(refused.id).escrow).toBeUndefined();
+    expect(await workflow.getCase(refused.id)).toMatchObject({ status: "REFUSED", txids: {} });
+    expect((await workflow.getCase(refused.id)).escrow).toBeUndefined();
     expectVerifiableChain(refused);
   });
 
@@ -187,7 +187,7 @@ describe("human approval on the mock ledger", () => {
 
     expect(rejected.status).toBe("REFUSED");
     await expect(workflow.advance(id)).rejects.toMatchObject(refusal("INVALID_TRANSITION"));
-    expect(workflow.getCase(id).escrow).toBeUndefined();
+    expect((await workflow.getCase(id)).escrow).toBeUndefined();
     expectVerifiableChain(rejected);
   });
 
@@ -202,8 +202,8 @@ describe("human approval on the mock ledger", () => {
 
     expect(results.map((result) => result.status)).toEqual(["fulfilled", "rejected"]);
     expect(results[1]).toMatchObject({ reason: refusal("INVALID_TRANSITION") });
-    expect(chainOf(workflow.getCase(id)).map((receipt) => receipt.seq)).toEqual([1, 2]);
-    expectVerifiableChain(workflow.getCase(id));
+    expect(chainOf(await workflow.getCase(id)).map((receipt) => receipt.seq)).toEqual([1, 2]);
+    expectVerifiableChain(await workflow.getCase(id));
   });
 
   it("lets the first of an approval and a rejection win, and refuses the other", async () => {
@@ -216,8 +216,8 @@ describe("human approval on the mock ledger", () => {
     ]);
 
     expect(results.map((result) => result.status)).toEqual(["fulfilled", "rejected"]);
-    expect(workflow.getCase(id).status).toBe("APPROVED");
-    expect(chainOf(workflow.getCase(id)).map((receipt) => receipt.seq)).toEqual([1, 2]);
+    expect((await workflow.getCase(id)).status).toBe("APPROVED");
+    expect(chainOf(await workflow.getCase(id)).map((receipt) => receipt.seq)).toEqual([1, 2]);
   });
 });
 
@@ -237,7 +237,7 @@ describe("expiry on the mock ledger", () => {
     clock.at = new Date(Date.parse(DEADLINE) - 1);
 
     await expect(workflow.expire(id)).rejects.toMatchObject(refusal("INVALID_TRANSITION"));
-    expect(workflow.getCase(id)).toMatchObject({ status: "APPROVED", txids: {} });
+    expect(await workflow.getCase(id)).toMatchObject({ status: "APPROVED", txids: {} });
   });
 
   it("returns the locked funds to the financier after the deadline", async () => {

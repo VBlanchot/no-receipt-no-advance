@@ -39,16 +39,16 @@ const ILLEGAL = STATUSES.flatMap((status) =>
 
 describe("FinancingWorkflow.submit", () => {
   it("stores the decided case under a random handle and gives it back", async () => {
-    const { workflow, cases } = await world();
+    const { workflow, storedCases } = await world();
 
     const submitted = await workflow.submit(invoice(), DOCUMENT_TEXT);
 
     expect(submitted.id).toBe("case-0101010101010101");
     expect(submitted).toMatchObject({ status: "APPROVED", invoice: invoice(), txids: {} });
     expect(submitted.receipt.timestamp).toBe(DECIDED_AT);
-    expect(workflow.getCase(submitted.id)).toBe(submitted);
-    expect(workflow.findCase(submitted.id)).toBe(submitted);
-    expect([...cases.keys()]).toEqual([submitted.id]);
+    expect(await workflow.getCase(submitted.id)).toEqual(submitted);
+    expect(await workflow.findCase(submitted.id)).toEqual(submitted);
+    expect(await storedCases()).toEqual([submitted.id]);
   });
 
   it("hands the invoice and its document to the risk agent, once", async () => {
@@ -69,7 +69,7 @@ describe("FinancingWorkflow.submit", () => {
   });
 
   it("refuses the same invoice a second time, without paying for a second model call", async () => {
-    const { workflow, agent, cases } = await world();
+    const { workflow, agent, storedCases } = await world();
     await workflow.submit(invoice(), DOCUMENT_TEXT);
     const resubmitted = invoice({ amount: "500000000000", dueDate: "2027-03-31" });
 
@@ -77,11 +77,11 @@ describe("FinancingWorkflow.submit", () => {
       refusal("DOUBLE_FINANCING"),
     );
     expect(agent.asked).toHaveLength(1);
-    expect(cases.size).toBe(1);
+    expect(await storedCases()).toHaveLength(1);
   });
 
   it("opens one case when the same invoice is submitted twice at the same time", async () => {
-    const { workflow, cases } = await world();
+    const { workflow, storedCases } = await world();
 
     const results = await Promise.allSettled([
       workflow.submit(invoice(), DOCUMENT_TEXT),
@@ -90,17 +90,17 @@ describe("FinancingWorkflow.submit", () => {
 
     expect(results.map((result) => result.status)).toEqual(["fulfilled", "rejected"]);
     expect(results[1]).toMatchObject({ reason: refusal("DOUBLE_FINANCING") });
-    expect(cases.size).toBe(1);
+    expect(await storedCases()).toHaveLength(1);
   });
 
   it("opens no case when the risk agent fails, and lets the invoice be submitted again", async () => {
-    const { workflow, agent, cases } = await world();
+    const { workflow, agent, storedCases } = await world();
     agent.down = true;
 
     await expect(workflow.submit(invoice(), DOCUMENT_TEXT)).rejects.toThrow(
       "Model provider unreachable.",
     );
-    expect(cases.size).toBe(0);
+    expect(await storedCases()).toEqual([]);
 
     agent.down = false;
     await expect(workflow.submit(invoice(), DOCUMENT_TEXT)).resolves.toMatchObject({
@@ -122,13 +122,13 @@ describe("FinancingWorkflow.submit", () => {
 describe("FinancingWorkflow, refused transitions", () => {
   it.each(ILLEGAL)("refuses to %s a case that is %s", async (action, status) => {
     const { workflow, id, calls } = await caseIn(status);
-    const before = { stored: workflow.getCase(id), calls: [...calls] };
+    const before = { stored: await workflow.getCase(id), calls: [...calls] };
 
     await expect(ACTIONS[action](workflow, id)).rejects.toMatchObject({
       ...refusal("INVALID_TRANSITION"),
       message: expect.stringContaining(`it is ${status}`),
     });
-    expect(workflow.getCase(id)).toBe(before.stored);
+    expect(await workflow.getCase(id)).toEqual(before.stored);
     expect(calls).toEqual(before.calls);
   });
 
@@ -145,10 +145,8 @@ describe("FinancingWorkflow, refused transitions", () => {
   it("refuses to read an unknown case, and finds none when only asked whether it exists", async () => {
     const { workflow } = await world();
 
-    expect(workflow.findCase("case-unknown")).toBeUndefined();
-    expect(() => workflow.getCase("case-unknown")).toThrow(
-      expect.objectContaining(refusal("CASE_NOT_FOUND")),
-    );
+    expect(await workflow.findCase("case-unknown")).toBeUndefined();
+    await expect(workflow.getCase("case-unknown")).rejects.toMatchObject(refusal("CASE_NOT_FOUND"));
   });
 });
 
@@ -164,7 +162,7 @@ describe("FinancingWorkflow.approve and reject", () => {
       `Approved by a human approver, ${hmacRef(HMAC_SECRET, APPROVER)}.`,
     );
     expect(JSON.stringify(approved.receipt)).not.toContain("jeanne");
-    expect(workflow.getCase(id)).toBe(approved);
+    expect(await workflow.getCase(id)).toEqual(approved);
   });
 
   it("rejects a pending case with a second receipt that advances nothing", async () => {

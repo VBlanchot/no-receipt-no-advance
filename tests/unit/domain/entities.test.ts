@@ -292,6 +292,13 @@ describe("FinancingCase", () => {
     const repaid = { ...scored, status: "REPAID", repayment };
 
     expect(FinancingCase.parse(repaid).repayment).toEqual(repayment);
+    // As the case store reads it back: a decimal string, never a float.
+    expect(
+      FinancingCase.parse({
+        ...repaid,
+        repayment: { financierSompi: "920000000000", supplierSompi: "0" },
+      }).repayment,
+    ).toEqual(repayment);
     expect(
       accepts(FinancingCase, { ...repaid, repayment: { ...repayment, supplierSompi: -1n } }),
     ).toBe(false);

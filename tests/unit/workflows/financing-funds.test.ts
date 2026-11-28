@@ -35,7 +35,7 @@ describe("FinancingWorkflow.advance", () => {
     const w = await caseIn("APPROVED");
     await lockWithoutRelease(w, w.id);
 
-    expect(w.workflow.getCase(w.id)).toMatchObject({
+    expect(await w.workflow.getCase(w.id)).toMatchObject({
       status: "APPROVED",
       escrow: { deadline: DEADLINE },
       txids: {},
@@ -68,7 +68,7 @@ describe("FinancingWorkflow.repay", () => {
     expect(repaid.status).toBe("REPAID");
     expect(repaid.txids).toEqual({ advance: TXIDS.release, repayment: TXIDS.repay });
     // Kept with the case: the transaction alone need not say who received what.
-    const { financierSompi, supplierSompi } = workflow.getCase(id).repayment ?? {};
+    const { financierSompi, supplierSompi } = (await workflow.getCase(id)).repayment ?? {};
     expect([financierSompi, supplierSompi]).toEqual([920_000_000_000n, 80_000_000_000n]);
   });
 
@@ -81,7 +81,7 @@ describe("FinancingWorkflow.repay", () => {
         "Repayment refused: 919999999999 sompi paid, 920000000000 sompi owed to the financier.",
     });
     expect(calls).toHaveLength(2);
-    expect(workflow.getCase(id).status).toBe("ADVANCED");
+    expect((await workflow.getCase(id)).status).toBe("ADVANCED");
   });
 });
 

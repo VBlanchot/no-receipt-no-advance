@@ -31,7 +31,7 @@ export interface Claim {
 export interface Records {
   readonly ledger: Pick<FinancingLedger, "mode" | "readAnchor" | "escrowAddress" | "readPayments">;
   /** The cases kept off chain: the escrow deadline and the transaction ids live there. */
-  readonly findCase: (caseId: string) => DecidedCase | undefined;
+  readonly findCase: (caseId: string) => Promise<DecidedCase | undefined>;
 }
 
 const SCHEMA = "receipt-schema";
@@ -277,7 +277,7 @@ export async function checkReceipt(records: Records, claim: Claim): Promise<Chec
     return allFailed([SCHEMA, HASH, CHAIN, ...ANCHOR_CHECKS, ...ESCROW_CHECKS], detail);
   }
   const receipt = parsed.data;
-  const onRecord = records.findCase(receipt.caseId);
+  const onRecord = await records.findCase(receipt.caseId);
   return [
     check(SCHEMA, true, `A valid ${receipt.schema} decision receipt.`),
     hashCheck(claim, receipt, onRecord),

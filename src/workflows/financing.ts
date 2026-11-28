@@ -17,6 +17,15 @@ import {
 import { KeyedLock } from "@/workflows/keyed-lock";
 
 /**
+ * Where decided cases are kept, receipts included. The workflow reads a case and writes it back
+ * under its lock, one step at a time, so a store only has to keep the last version it was given.
+ */
+export interface CaseStore {
+  find(caseId: string): Promise<DecidedCase | undefined>;
+  save(financingCase: DecidedCase): Promise<void>;
+}
+
+/**
  * Everything the workflow needs comes from whoever composes the application: no global instance,
  * so two tests never share a ledger, a registry or a case. Time and randomness are injected too,
  * so a flow replays exactly.
@@ -26,8 +35,7 @@ export interface FinancingDeps {
   readonly policy: GovernancePolicy;
   readonly assess: AssessRisk;
   readonly registry: InvoiceRegistry;
-  /** The case store, in memory: one map, owned by the composition root. */
-  readonly cases: Map<string, DecidedCase>;
+  readonly cases: CaseStore;
   /** Keys every reference to a client or an approver (see hmacRef). */
   readonly hmacSecret: string;
   readonly now: () => Date;
@@ -114,12 +122,12 @@ export class FinancingWorkflow {
    * For a case id that comes from outside, as on a receipt someone asks to verify: there, an
    * unknown case is an answer to give, not a refusal.
    */
-  findCase(caseId: string): DecidedCase | undefined {
-    return this.deps.cases.get(caseId);
+  findCase(caseId: string): Promise<DecidedCase | undefined> {
+    return this.deps.cases.find(caseId);
   }
 
-  getCase(caseId: string): DecidedCase {
-    const found = this.findCase(caseId);
+  async getCase(caseId: string): Promise<DecidedCase> {
+    const found = await this.findCase(caseId);
     if (found === undefined) {
       throw new Refusal("CASE_NOT_FOUND", `Case ${caseId} does not exist.`);
     }
@@ -199,7 +207,7 @@ export class FinancingWorkflow {
   private async lockFunds(approved: DecidedCase): Promise<Escrow> {
     const deadline = escrowDeadline(approved.invoice);
     const escrow = await this.deps.ledger.lockFunds(approved.receipt, deadline);
-    this.save({ ...approved, escrow });
+    await this.save({ ...approved, escrow });
     return escrow;
   }
 
@@ -214,7 +222,7 @@ export class FinancingWorkflow {
     change: (current: DecidedCase) => Promise<DecidedCase>,
   ): Promise<DecidedCase> {
     return this.lock.run(caseId, async () => {
-      const current = this.getCase(caseId);
+      const current = await this.getCase(caseId);
       const needed = NEEDED_STATUS[action];
       if (current.status !== needed) {
         throw new Refusal(
@@ -226,8 +234,8 @@ export class FinancingWorkflow {
     });
   }
 
-  private save(financingCase: DecidedCase): DecidedCase {
-    this.deps.cases.set(financingCase.id, financingCase);
+  private async save(financingCase: DecidedCase): Promise<DecidedCase> {
+    await this.deps.cases.save(financingCase);
     return financingCase;
   }
 }
