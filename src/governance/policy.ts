@@ -1,7 +1,8 @@
 import { z } from "zod";
 
-import { Bps, Score, Siren, Sompi, TestnetAddress } from "@/domain/entities";
+import { Bps, Hash32, Score, Siren, Sompi, TestnetAddress } from "@/domain/entities";
 import { canonicalJson, sha256Hex } from "@/financing-ledger/receipt";
+import { SCREEN_RULES_HASH } from "@/governance/input-screen";
 
 const ScoreBand = z.strictObject({ minScore: Score, rateBps: Bps });
 
@@ -44,6 +45,12 @@ export const GovernancePolicy = z
     approvalThresholdSompi: Sompi,
     /** Taken on the invoice amount at repayment, on top of the advance. */
     financierFeeBps: Bps.default(200),
+    /**
+     * The hash of the tables of the input screen, the only rules that live in code and not in this
+     * object. Governance refuses to decide under a policy that names other tables than the ones
+     * running, so the hash in a receipt always names the screen that applied.
+     */
+    screenRulesHash: Hash32.default(SCREEN_RULES_HASH),
     /** Supplier SIREN to its usual Kaspa address: an advance never leaves for another one. */
     supplierWhitelist: z.record(Siren, TestnetAddress),
   })
@@ -61,7 +68,7 @@ export type GovernancePolicy = z.infer<typeof GovernancePolicy>;
  * that a faucet-funded wallet can still pay.
  */
 export const CURRENT_POLICY: GovernancePolicy = GovernancePolicy.parse({
-  version: 4,
+  version: 5,
   invoiceCapSompi: 5_000_000_000_000n,
   approvalThresholdSompi: 100_000_000_000n,
   supplierWhitelist: {
@@ -75,7 +82,9 @@ export function scoreRateBps(policy: GovernancePolicy, score: number): number | 
 }
 
 /**
- * Written in the receipt (model.policyHash) so a decision names the exact rules it was made under.
+ * Written in the receipt (model.policyHash) so a decision names the rules it was made under: the
+ * data of this object, the screen tables by their hash, and the code that applies them by the
+ * version, bumped with that code. The code itself is not hashed: a forgotten bump goes unseen.
  * JCS cannot carry a bigint, so the amounts are hashed as decimal strings, like everywhere else.
  */
 export function policyHash(policy: GovernancePolicy): string {

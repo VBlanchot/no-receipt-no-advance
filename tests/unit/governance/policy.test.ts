@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { canonicalJson, sha256Hex } from "@/financing-ledger/receipt";
+import { SCREEN_RULES_HASH } from "@/governance/input-screen";
 import { CURRENT_POLICY, GovernancePolicy, policyHash, scoreRateBps } from "@/governance/policy";
 
 import { policyJson, SUPPLIER_ADDRESS } from "../../fixtures/batipro";
@@ -64,6 +65,7 @@ describe("policyHash", () => {
         { minScore: 60, rateBps: 7_000 },
       ],
       financierFeeBps: 200,
+      screenRulesHash: SCREEN_RULES_HASH,
     };
 
     expect(policyHash(policy)).toBe(sha256Hex(canonicalJson(wire)));
@@ -89,6 +91,7 @@ describe("policyHash", () => {
     ["the version", { version: 2 }],
     ["the rate cap", { advanceRateCapBps: 9_001 }],
     ["a score band", { scoreBands: [{ minScore: 81, rateBps: 9_000 }] }],
+    ["the screen tables", { screenRulesHash: "cd".repeat(32) }],
     ["the cap per invoice", { invoiceCapSompi: "5000000000001" }],
     ["the approval threshold", { approvalThresholdSompi: "999999999999" }],
     ["the financier fee", { financierFeeBps: 201 }],
@@ -127,8 +130,17 @@ describe("CURRENT_POLICY", () => {
     expect(CURRENT_POLICY.approvalThresholdSompi).toBeLessThan(CURRENT_POLICY.invoiceCapSompi);
   });
 
-  it("carries the version of the rules it holds: bumped when the score began to set the rate", () => {
-    expect(CURRENT_POLICY.version).toBe(4);
+  it("carries the version of the rules it holds: bumped when the screen entered the hash", () => {
+    expect(CURRENT_POLICY.version).toBe(5);
+  });
+
+  // Pinned on purpose: a change of the screen tables changes what a policy hash means. When this
+  // fails, bump CURRENT_POLICY.version with the new tables, then pin the new hash.
+  it("names the screen tables in force by their hash", () => {
+    expect(CURRENT_POLICY.screenRulesHash).toBe(SCREEN_RULES_HASH);
+    expect(SCREEN_RULES_HASH).toBe(
+      "14d340e99725503c84bd6f27eb6f46b9b6c6e9a26f0e8c13bc4572aa01a1f23a",
+    );
   });
 
   it("knows the demo supplier and its usual address", () => {

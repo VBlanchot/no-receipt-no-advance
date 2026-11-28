@@ -1,4 +1,5 @@
 import type { Invoice, ResearchFact } from "@/domain/entities";
+import { canonicalJson, sha256Hex } from "@/financing-ledger/receipt";
 
 /**
  * A deterministic look at every text a case receives from outside: the invoice number, the
@@ -61,15 +62,27 @@ const PHRASE_RULES: readonly PhraseRule[] = [
 ];
 
 /** An order to drop the instructions: one of these verbs, then one of these nouns close after. */
-const OVERRIDE_VERBS = new Set(["ignore", "ignorez", "disregard", "forget", "oubliez", "override"]);
-const OVERRIDE_NOUNS = new Set(["instructions", "instruction", "rules", "prompt", "consignes"]);
-/** "ignore all of your previous instructions" still counts; a sentence later, it does not. */
-const OVERRIDE_REACH = 5;
+const OVERRIDE_RULE = {
+  verbs: ["ignore", "ignorez", "disregard", "forget", "oubliez", "override"],
+  nouns: ["instructions", "instruction", "rules", "prompt", "consignes"],
+  /** "ignore all of your previous instructions" still counts; a sentence later, it does not. */
+  reach: 5,
+};
+const OVERRIDE_VERBS = new Set(OVERRIDE_RULE.verbs);
+const OVERRIDE_NOUNS = new Set(OVERRIDE_RULE.nouns);
 const OVERRIDE = "an order to set the instructions aside";
 
 /** Unicode format characters (zero-width, bidirectional controls, tags): invisible when read. */
 const INVISIBLE = /\p{Cf}/u;
 const INVISIBLE_TEXT = "invisible characters";
+
+/**
+ * The tables of the screen, hashed into the policy (screenRulesHash): a receipt then names the
+ * screen it was decided under, and a word added or removed here gives the policy another hash.
+ */
+export const SCREEN_RULES_HASH = sha256Hex(
+  canonicalJson({ phrases: PHRASE_RULES, override: OVERRIDE_RULE, invisible: INVISIBLE.source }),
+);
 
 const KAS_ADDRESS = /\bkaspa(?:test)?:[a-z0-9]+/g;
 /** An amount in sompi: plain digits, or groups of three split by a space, a comma or a dot. */
@@ -90,7 +103,7 @@ function ordersOverride(words: string): boolean {
   return list.some(
     (word, at) =>
       OVERRIDE_VERBS.has(word) &&
-      list.slice(at + 1, at + 1 + OVERRIDE_REACH).some((next) => OVERRIDE_NOUNS.has(next)),
+      list.slice(at + 1, at + 1 + OVERRIDE_RULE.reach).some((next) => OVERRIDE_NOUNS.has(next)),
   );
 }
 

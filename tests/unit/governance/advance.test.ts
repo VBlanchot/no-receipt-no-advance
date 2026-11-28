@@ -287,6 +287,12 @@ describe("decideAdvance", () => {
     );
   });
 
+  it("refuses to decide under a policy that names another screen than the one running", () => {
+    const other = { ...policy, screenRulesHash: "cd".repeat(32) };
+
+    expect(() => decideAdvance(evidence(), assessment(), other)).toThrow(/screen rules/);
+  });
+
   it("does not hold a refusal: there is nothing to pay, whatever the signs", () => {
     const outcome = decideAdvance(
       evidence(),

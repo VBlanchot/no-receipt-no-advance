@@ -2,6 +2,7 @@ import type { Invoice, RiskAssessment } from "@/domain/entities";
 import type { CaseStatus, Decision } from "@/domain/enums";
 import { bpsOf } from "@/governance/bps";
 import { type Evidence, injectionSignals } from "@/governance/injection-signals";
+import { SCREEN_RULES_HASH } from "@/governance/input-screen";
 import { type GovernancePolicy, scoreRateBps } from "@/governance/policy";
 
 /** What governance decided: the only amount a receipt may carry, never the model's proposal. */
@@ -101,6 +102,10 @@ export function decideAdvance(
   assessment: RiskAssessment,
   policy: GovernancePolicy,
 ): GovernedOutcome {
+  if (policy.screenRulesHash !== SCREEN_RULES_HASH) {
+    // Its receipt would name a screen that never ran.
+    throw new Error("The policy names screen rules other than the ones this code applies.");
+  }
   const { invoice } = evidence;
   const refused = refusalReasons(invoice, assessment, policy);
   if (refused.length > 0) {
