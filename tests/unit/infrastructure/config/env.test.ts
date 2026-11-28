@@ -2,13 +2,21 @@ import { describe, expect, it } from "vitest";
 
 import { loadEnv } from "@/infrastructure/config/env";
 
+/** What the web research uses when nothing is set: the local Vane and its two models. */
+const VANE_DEFAULTS = {
+  VANE_URL: "http://localhost:3000",
+  VANE_CHAT_MODEL: "claude-haiku-5-5",
+  VANE_EMBEDDING_MODEL: "mixedbread-ai/mxbai-embed-large-v1",
+  VANE_TIMEOUT_MS: 300_000,
+};
+
 describe("loadEnv", () => {
-  it("defaults to the offline mock ledger on testnet-10", () => {
-    expect(loadEnv({})).toEqual({ LEDGER: "mock", KASPA_NETWORK: "testnet-10" });
+  it("defaults to the offline mock ledger on testnet-10, with no key and nothing to set", () => {
+    expect(loadEnv({})).toEqual({ LEDGER: "mock", KASPA_NETWORK: "testnet-10", ...VANE_DEFAULTS });
   });
 
   it("accepts the real Kaspa ledger on any testnet", () => {
-    expect(loadEnv({ LEDGER: "kaspa", KASPA_NETWORK: "testnet-12" })).toEqual({
+    expect(loadEnv({ LEDGER: "kaspa", KASPA_NETWORK: "testnet-12" })).toMatchObject({
       LEDGER: "kaspa",
       KASPA_NETWORK: "testnet-12",
     });
@@ -29,9 +37,28 @@ describe("loadEnv", () => {
   });
 
   it("treats blank values as unset", () => {
-    expect(loadEnv({ LEDGER: "  ", KASPA_NETWORK: "" })).toEqual({
-      LEDGER: "mock",
-      KASPA_NETWORK: "testnet-10",
-    });
+    expect(loadEnv({ LEDGER: "  ", KASPA_NETWORK: "", VANE_URL: " " })).toEqual(loadEnv({}));
+  });
+
+  it("reads where Vane runs, which models it uses and how long a search may take", () => {
+    const vane = {
+      VANE_URL: "https://vane.example:3001",
+      VANE_CHAT_MODEL: "another-chat-model",
+      VANE_EMBEDDING_MODEL: "another-embedding-model",
+      VANE_TIMEOUT_MS: "120000",
+    };
+
+    expect(loadEnv(vane)).toMatchObject({ ...vane, VANE_TIMEOUT_MS: 120_000 });
+  });
+
+  it.each([
+    { VANE_URL: "localhost:3000" },
+    { VANE_URL: "ftp://localhost:3000" },
+    { VANE_TIMEOUT_MS: "0" },
+    { VANE_TIMEOUT_MS: "1.5" },
+    { VANE_TIMEOUT_MS: "soon" },
+    { VANE_TIMEOUT_MS: "600000" },
+  ])("refuses the Vane setting %j", (setting) => {
+    expect(() => loadEnv(setting)).toThrow();
   });
 });

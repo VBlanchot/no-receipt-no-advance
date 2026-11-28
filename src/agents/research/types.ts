@@ -14,3 +14,11 @@ export type Finding = RiskAssessment["findings"][number];
  * Sources never hand over raw text, so a page or a record cannot pass instructions to the model.
  */
 export type ResearchFact = Omit<Finding, "severity">;
+
+/**
+ * The date of a fact whose source gives a current state and no event date: the day it was read.
+ * The clock is a parameter so tests get a known day.
+ */
+export function lookupDay(clock: () => Date): string {
+  return clock().toISOString().slice(0, 10);
+}

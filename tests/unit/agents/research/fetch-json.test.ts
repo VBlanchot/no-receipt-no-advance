@@ -3,6 +3,8 @@ import { z } from "zod";
 
 import { fetchJson } from "@/agents/research/fetch-json";
 
+import { hanging } from "../../../fixtures/research/fake-server";
+
 const URL = "https://source.example/records";
 const Body = z.object({ total: z.int() });
 
@@ -22,6 +24,21 @@ describe("fetchJson", () => {
     expect(requested).toEqual([URL]);
   });
 
+  it("sends the request options it is given, for a source that is asked by POST", async () => {
+    const sent: unknown[] = [];
+    const fake: typeof fetch = async (_url, init) => {
+      sent.push(init);
+      return new Response(JSON.stringify({ total: 3 }));
+    };
+    const init = { method: "POST", body: JSON.stringify({ query: "x" }) };
+
+    await expect(fetchJson(fake, URL, Body, init)).resolves.toEqual({
+      ok: true,
+      value: { total: 3 },
+    });
+    expect(sent).toEqual([init]);
+  });
+
   it.each([400, 429, 500])("reports HTTP %i as a typed failure", async (status) => {
     const result = await fetchJson(replying('{"total":3}', status), URL, Body);
 
@@ -37,6 +54,12 @@ describe("fetchJson", () => {
       ok: false,
       failure: { reason: "network" },
     });
+  });
+
+  it("tells a source that took too long from one that is unreachable", async () => {
+    await expect(
+      fetchJson(hanging, URL, Body, { signal: AbortSignal.timeout(10) }),
+    ).resolves.toEqual({ ok: false, failure: { reason: "timeout" } });
   });
 
   it.each([

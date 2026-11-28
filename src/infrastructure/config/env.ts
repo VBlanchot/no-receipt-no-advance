@@ -17,6 +17,20 @@ const envSchema = z.object({
    * no secret; while it is unset, apiHandler refuses every request instead of running open.
    */
   API_TOKEN: z.string().optional(),
+  /**
+   * Layer 3 of the company research: a self-hosted Vane answers web searches. Every value has a
+   * default, and a Vane that is not running is a recorded failure: the official layers still answer.
+   * Not z.httpUrl(): it refuses `localhost`, which is where Vane runs.
+   */
+  VANE_URL: z.url({ protocol: /^https?$/ }).default("http://localhost:3000"),
+  /** Model keys as GET /api/providers lists them. The provider ids are resolved at run time. */
+  VANE_CHAT_MODEL: z.string().default("claude-haiku-5-5"),
+  VANE_EMBEDDING_MODEL: z.string().default("mixedbread-ai/mxbai-embed-large-v1"),
+  /**
+   * A quality search was measured between 85 s and 250 s. Node itself stops waiting for the
+   * response headers after 300 s, so a longer limit could never apply.
+   */
+  VANE_TIMEOUT_MS: z.coerce.number().int().positive().max(300_000).default(300_000),
 });
 
 export type Env = z.infer<typeof envSchema>;

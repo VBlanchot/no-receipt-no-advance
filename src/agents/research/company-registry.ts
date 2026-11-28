@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { fetchJson, type SourceResult } from "@/agents/research/fetch-json";
-import { type ResearchFact, Siren } from "@/agents/research/types";
+import { lookupDay, type ResearchFact, Siren } from "@/agents/research/types";
 
 const SEARCH_URL = "https://recherche-entreprises.api.gouv.fr/search";
 /** INSEE legal category "Entrepreneur individuel": the only one that names a natural person. */
@@ -117,10 +117,7 @@ function statements(identity: CompanyIdentity): string[] {
 export function identityFacts(identity: CompanyIdentity, clock: () => Date): ResearchFact[] {
   const siren = `SIREN ${identity.siren}`;
   const subject = identity.name === null ? siren : `${identity.name} (${siren})`;
-  const source = {
-    sourceUrl: registryUrl(identity.siren),
-    date: clock().toISOString().slice(0, 10),
-  };
+  const source = { sourceUrl: registryUrl(identity.siren), date: lookupDay(clock) };
   return statements(identity).map((statement) => ({
     fact: `${subject}: ${statement}.`,
     ...source,
