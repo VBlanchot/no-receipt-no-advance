@@ -11,6 +11,7 @@
  */
 
 /** @typedef {Outcome & { toAddress: string, amountSompi: bigint }} Attempt a spend of the advance */
+/** @typedef {Outcome & { outputs: { address: string, amount: bigint }[] }} SplitAttempt a repayment */
 
 /**
  * @typedef {object} IndexedTransaction what the REST indexer returns for a transaction
@@ -39,14 +40,14 @@ const SCRIPT_FAILURE = "failed to verify the signature script";
  * script. A dropped connection, a spent output or a low fee also "fail", and say nothing about
  * the covenant.
  *
- * @param {Attempt} attempt
+ * @param {Outcome} attempt
  */
 function isScriptRejection(attempt) {
   const answer = attempt.error ?? "";
   return answer.includes(`Rejected transaction ${attempt.txid}`) && answer.includes(SCRIPT_FAILURE);
 }
 
-/** @param {Attempt} attempt */
+/** @param {Outcome} attempt */
 function attemptFailure(attempt) {
   if (attempt.compliant) {
     return attempt.accepted ? undefined : `the node refused the ${attempt.label}: ${attempt.error}`;
@@ -59,13 +60,27 @@ function attemptFailure(attempt) {
     : `the ${attempt.label} failed, but not on the script: ${attempt.error}`;
 }
 
+/** @param {[string, boolean][]} checks what must hold, each with the failure it would be */
+const failedChecks = (checks) =>
+  checks.filter(([, holds]) => !holds).map(([failure]) => `read back: ${failure}`);
+
+/**
+ * The indexer gives a JSON number: amounts are compared digit for digit, never computed with.
+ *
+ * @param {{ amount: number, script_public_key_address: string } | undefined} output
+ * @param {string} address
+ * @param {bigint} sompi
+ */
+const pays = (output, address, sompi) =>
+  output?.script_public_key_address === address && String(output.amount) === String(sompi);
+
 /**
  * @param {Expected} expected
  * @param {IndexedTransaction} indexed
  */
 function readBackFailures(expected, indexed) {
   const [output] = indexed.outputs;
-  const checks = [
+  return failedChecks([
     ["its payload is not the anchor of the commitment", indexed.payload === expected.payload],
     ["it does not spend the lock", indexed.inputs[0]?.previous_outpoint_hash === expected.lockTxid],
     ["it does not have exactly one output", indexed.outputs.length === 1],
@@ -73,10 +88,21 @@ function readBackFailures(expected, indexed) {
       "it does not pay the supplier",
       output?.script_public_key_address === expected.supplierAddress,
     ],
-    // The indexer gives a JSON number: compared digit for digit, never computed with.
     ["it does not pay the advance", String(output?.amount) === String(expected.advanceSompi)],
-  ];
-  return checks.filter(([, holds]) => !holds).map(([failure]) => `read back: ${failure}`);
+  ]);
+}
+
+/**
+ * @param {Outcome[]} attempts
+ * @param {IndexedTransaction | null} indexed
+ * @param {(indexed: IndexedTransaction) => string[]} readBack
+ */
+function verdict(attempts, indexed, readBack) {
+  const failures = attempts.map(attemptFailure).filter((failure) => failure !== undefined);
+  if (indexed === null) {
+    return [...failures, "the compliant spend could not be read back as accepted"];
+  }
+  return [...failures, ...readBack(indexed)];
 }
 
 /**
@@ -89,9 +115,40 @@ function readBackFailures(expected, indexed) {
  * @returns {string[]}
  */
 export function proofFailures(expected, attempts, indexed) {
-  const failures = attempts.map(attemptFailure).filter((failure) => failure !== undefined);
-  if (indexed === null) {
-    return [...failures, "the compliant spend could not be read back as accepted"];
-  }
-  return [...failures, ...readBackFailures(expected, indexed)];
+  return verdict(attempts, indexed, (read) => readBackFailures(expected, read));
+}
+
+/**
+ * @typedef {object} ExpectedSplit
+ * @property {string} lockTxid
+ * @property {string} financierAddress
+ * @property {bigint} financierSompi
+ * @property {string} supplierAddress
+ * @property {bigint} balanceSompi
+ */
+
+/**
+ * The same go / no-go for the repayment covenant: the accepted spend is the split, read back.
+ *
+ * @param {ExpectedSplit} expected
+ * @param {SplitAttempt[]} attempts
+ * @param {IndexedTransaction | null} indexed
+ * @returns {string[]}
+ */
+export function repaymentFailures(expected, attempts, indexed) {
+  return verdict(attempts, indexed, (read) => {
+    const [financier, supplier] = read.outputs;
+    return failedChecks([
+      ["it does not spend the lock", read.inputs[0]?.previous_outpoint_hash === expected.lockTxid],
+      ["it does not have exactly two outputs", read.outputs.length === 2],
+      [
+        "output 0 does not pay the financier its share",
+        pays(financier, expected.financierAddress, expected.financierSompi),
+      ],
+      [
+        "output 1 does not pay the supplier its balance",
+        pays(supplier, expected.supplierAddress, expected.balanceSompi),
+      ],
+    ]);
+  });
 }

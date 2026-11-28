@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { proofFailures } from "../../../../scripts/proof/verdict.mjs";
+import { proofFailures, repaymentFailures } from "../../../../scripts/proof/verdict.mjs";
 
 const FINANCIER = "kaspatest:qzvq27nekxvjq57ppff4sl0dq4s8y0xc0zcmalalddewurz7v8wcu5rcg6mxn";
 const SUPPLIER = "kaspatest:qpfr6wyqamu5u7rfrp43700f72chrxq57fjauylwc6650jhftk32ql69ad7tt";
@@ -142,6 +142,86 @@ describe("proofFailures", () => {
       "read back: it does not have exactly one output",
       "read back: it does not pay the supplier",
       "read back: it does not pay the advance",
+    ]);
+  });
+});
+
+const SPLIT_TXID = "a4".repeat(32);
+const SHARE = 820_000_000n;
+const BALANCE = 179_000_000n;
+const owed = {
+  lockTxid: LOCK_TXID,
+  financierAddress: FINANCIER,
+  financierSompi: SHARE,
+  supplierAddress: SUPPLIER,
+  balanceSompi: BALANCE,
+};
+const outputs = (financier: bigint, supplier: bigint) => [
+  { address: FINANCIER, amount: financier },
+  { address: SUPPLIER, amount: supplier },
+];
+const shifted = {
+  label: "financier short by one sompi",
+  outputs: outputs(SHARE - 1n, BALANCE + 1n),
+  compliant: false,
+  txid: SHORT_TXID,
+  accepted: false,
+  error: rejection(SHORT_TXID, VERIFY_FAILED),
+};
+const split = {
+  label: "compliant split",
+  outputs: outputs(SHARE, BALANCE),
+  compliant: true,
+  txid: SPLIT_TXID,
+  accepted: true,
+};
+const PAID_FINANCIER = { amount: 820_000_000, script_public_key_address: FINANCIER };
+const PAID_SUPPLIER = { amount: 179_000_000, script_public_key_address: SUPPLIER };
+const indexedSplit = {
+  payload: null,
+  inputs: [{ previous_outpoint_hash: LOCK_TXID }],
+  outputs: [PAID_FINANCIER, PAID_SUPPLIER],
+};
+
+describe("repaymentFailures", () => {
+  it("is a go when the deviation is refused on the script and the split is read back", () => {
+    expect(repaymentFailures(owed, [shifted, split], indexedSplit)).toEqual([]);
+  });
+
+  it("is a no-go when the node accepts a split that is one sompi off", () => {
+    const accepted = { ...shifted, accepted: true, error: undefined };
+
+    expect(repaymentFailures(owed, [accepted, split], indexedSplit)).toEqual([
+      `the node accepted the financier short by one sompi (${SHORT_TXID})`,
+    ]);
+  });
+
+  it("is a no-go when the compliant split never reads back as accepted", () => {
+    expect(repaymentFailures(owed, [shifted, split], null)).toEqual([
+      "the compliant spend could not be read back as accepted",
+    ]);
+  });
+
+  it.each([
+    ["the two outputs swapped", [PAID_SUPPLIER, PAID_FINANCIER], ["output 0", "output 1"]],
+    ["a third output", [PAID_FINANCIER, PAID_SUPPLIER, PAID_SUPPLIER], ["exactly two"]],
+    [
+      "the balance one sompi short",
+      [PAID_FINANCIER, { ...PAID_SUPPLIER, amount: 178_999_999 }],
+      ["output 1"],
+    ],
+  ])("is a no-go when the indexer shows %s", (_case, read, failures) => {
+    const found = repaymentFailures(owed, [shifted, split], { ...indexedSplit, outputs: read });
+
+    expect(found).toHaveLength(failures.length);
+    failures.forEach((failure, index) => expect(found[index]).toContain(failure));
+  });
+
+  it("is a no-go when the split does not spend the lock", () => {
+    const elsewhere = { ...indexedSplit, inputs: [{ previous_outpoint_hash: SPLIT_TXID }] };
+
+    expect(repaymentFailures(owed, [shifted, split], elsewhere)).toEqual([
+      "read back: it does not spend the lock",
     ]);
   });
 });
