@@ -24,7 +24,7 @@ async function offline(recorded: { siren: string; queriedAt: string }[]) {
   const cache = memoryCache();
   for (const { siren, queriedAt } of recorded) {
     const facts = [fact(siren, queriedAt.slice(0, 10))];
-    await cache.write({ siren, queriedAt, facts, untrustedSummary: "A summary." });
+    await cache.write({ siren, queriedAt, facts });
   }
   return { cache, clock: () => new Date(NOW) };
 }

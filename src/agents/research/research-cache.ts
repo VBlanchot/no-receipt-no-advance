@@ -13,7 +13,6 @@ const CachedResearch = z.object({
   siren: Siren,
   queriedAt: z.iso.datetime(),
   facts: z.array(ResearchFact),
-  untrustedSummary: z.string().nullable(),
 });
 type CachedResearch = z.infer<typeof CachedResearch>;
 

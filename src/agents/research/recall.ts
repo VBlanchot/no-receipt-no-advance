@@ -27,7 +27,6 @@ async function recallCompany(
     siren,
     queriedAt: clock().toISOString(),
     facts: [],
-    untrustedSummary: null,
   };
   return { ...recorded, mode: "cache", failures: [] };
 }

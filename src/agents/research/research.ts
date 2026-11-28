@@ -33,8 +33,6 @@ export interface CompanyResearch {
   /** When the sources were asked: earlier than now when the research comes from the cache. */
   readonly queriedAt: string;
   readonly facts: ResearchFact[];
-  /** Free text written by the model from web pages: shown to a human, never read by code. */
-  readonly untrustedSummary: string | null;
   readonly failures: LayerFailure[];
 }
 
@@ -101,14 +99,14 @@ async function legalLayer(deps: ResearchDeps, siren: string): Promise<LayerOutco
 async function webLayer(
   deps: ResearchDeps,
   identity: CompanyIdentity | null,
-): Promise<LayerOutcome & Pick<CompanyResearch, "untrustedSummary">> {
+): Promise<LayerOutcome> {
   if (identity === null || identity.name === null) {
-    return { facts: [], failures: [], untrustedSummary: null };
+    return { facts: [], failures: [] };
   }
   const subject = subjectOf(identity);
   const web = await searchWeb(deps, { subject, query: `${subject}: ${WEB_TOPICS}` });
   if (!web.ok) {
-    return { ...failedLayer(identity.siren, "web", web.failure), untrustedSummary: null };
+    return failedLayer(identity.siren, "web", web.failure);
   }
   return { ...web.value, failures: [] };
 }
@@ -130,7 +128,6 @@ async function researchLive(deps: ResearchDeps, siren: string): Promise<CompanyR
     mode: "live",
     queriedAt,
     facts: layers.flatMap(({ facts }) => facts),
-    untrustedSummary: web.untrustedSummary,
     failures: layers.flatMap(({ failures }) => failures),
   };
 }
@@ -148,8 +145,7 @@ export async function researchCompany(deps: ResearchDeps, siren: string): Promis
   }
   const live = await researchLive(deps, siren);
   if (live.failures.length === 0) {
-    const { queriedAt, facts, untrustedSummary } = live;
-    await deps.cache.write({ siren, queriedAt, facts, untrustedSummary });
+    await deps.cache.write({ siren, queriedAt: live.queriedAt, facts: live.facts });
   }
   return live;
 }

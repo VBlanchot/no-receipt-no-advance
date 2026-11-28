@@ -27,7 +27,6 @@ export function companyResearch(siren: string, patch: Partial<CompanyResearch> =
         date: "2026-06-30",
       },
     ],
-    untrustedSummary: null,
     failures: [],
     ...patch,
   };

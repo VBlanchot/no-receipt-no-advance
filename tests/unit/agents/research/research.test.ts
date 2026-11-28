@@ -25,7 +25,6 @@ import {
   providersWithoutHaiku,
   SEARCH_URL,
   searchReply,
-  SUMMARY,
   vaneEnv,
   VANE_URL,
 } from "../../../fixtures/research/vane";
@@ -95,7 +94,6 @@ describe("researchCompany", () => {
       siren: LEON_GROSSE,
       mode: "live",
       queriedAt: T0,
-      untrustedSummary: SUMMARY,
       failures: [],
     });
     expect(research.facts.map(({ fact }) => fact)).toEqual([
@@ -167,7 +165,7 @@ describe("researchCompany", () => {
     const research = await researchCompany(deps, PERSON);
 
     expect(toVane(requests)).toEqual([]);
-    expect(research).toMatchObject({ mode: "live", untrustedSummary: null, failures: [] });
+    expect(research).toMatchObject({ mode: "live", failures: [] });
     expect(research.facts.map(({ fact }) => fact)).toEqual([
       "SIREN 300000007: administrative status active.",
       "SIREN 300000007: legal category 1000 (INSEE code), a sole proprietorship.",
@@ -229,7 +227,6 @@ describe("researchCompany", () => {
       const research = await researchCompany(deps, CAMAIEU);
 
       expect(research.failures).toEqual([{ siren: CAMAIEU, layer: "web", failure }]);
-      expect(research.untrustedSummary).toBeNull();
       expect(research.facts).toHaveLength(10);
     },
   );

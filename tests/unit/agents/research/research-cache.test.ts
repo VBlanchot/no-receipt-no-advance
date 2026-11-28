@@ -16,7 +16,6 @@ const research = {
       date: "2026-11-28",
     },
   ],
-  untrustedSummary: "## Overview",
 };
 
 describe("memoryCache", () => {
@@ -50,6 +49,13 @@ describe("fileCache", () => {
     await expect(fileCache(nested).read("745420653")).resolves.toEqual(research);
     await expect(fileCache(nested).read("552037806")).resolves.toBeNull();
     expect(JSON.parse(await readFile(join(nested, "745420653.json"), "utf8"))).toEqual(research);
+  });
+
+  it("reads a file recorded with the model's summary, and leaves the summary behind", async () => {
+    const recorded = JSON.stringify({ ...research, untrustedSummary: "## Overview" });
+    await writeFile(join(directory, "745420653.json"), recorded);
+
+    await expect(fileCache(directory).read("745420653")).resolves.toEqual(research);
   });
 
   it.each([

@@ -26,13 +26,12 @@ interface WebQuery {
   readonly query: string;
 }
 
+/**
+ * Only the sources are kept. The model's free-text answer is written from web pages, so it may
+ * carry instructions: it is dropped here, and nothing downstream can read it.
+ */
 interface WebResearch {
   readonly facts: ResearchFact[];
-  /**
-   * The model's free-text answer. It is written from web pages, so it may carry instructions: it
-   * is shown to a human as it is and never parsed, and no decision reads it.
-   */
-  readonly untrustedSummary: string;
 }
 
 /** `model-missing`: this Vane does not list the configured model, and no other one is used. */
@@ -160,5 +159,5 @@ export async function searchWeb(
     sourceUrl: metadata.url,
     date,
   }));
-  return { ok: true, value: { facts, untrustedSummary: reply.value.message } };
+  return { ok: true, value: { facts } };
 }
