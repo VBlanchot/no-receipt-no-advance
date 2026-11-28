@@ -12,7 +12,12 @@ const VANE_DEFAULTS = {
 
 describe("loadEnv", () => {
   it("defaults to the offline mock ledger on testnet-10, with no key and nothing to set", () => {
-    expect(loadEnv({})).toEqual({ LEDGER: "mock", KASPA_NETWORK: "testnet-10", ...VANE_DEFAULTS });
+    expect(loadEnv({})).toEqual({
+      LEDGER: "mock",
+      KASPA_NETWORK: "testnet-10",
+      RESEARCH_LIVE: false,
+      ...VANE_DEFAULTS,
+    });
   });
 
   it("accepts the real Kaspa ledger on any testnet", () => {
@@ -44,6 +49,22 @@ describe("loadEnv", () => {
     expect(loadEnv({}).API_TOKEN).toBeUndefined();
     expect(loadEnv({ API_TOKEN: "  " }).API_TOKEN).toBeUndefined();
     expect(loadEnv({ API_TOKEN: "test-token" }).API_TOKEN).toBe("test-token");
+  });
+
+  it("has no HMAC secret unless one is set: no default secret is written anywhere", () => {
+    expect(loadEnv({})).not.toHaveProperty("HMAC_SECRET");
+    expect(loadEnv({ HMAC_SECRET: " " })).not.toHaveProperty("HMAC_SECRET");
+    expect(loadEnv({ HMAC_SECRET: "test-only-secret" }).HMAC_SECRET).toBe("test-only-secret");
+  });
+
+  it("keeps the company research offline unless RESEARCH_LIVE says true", () => {
+    expect(loadEnv({ RESEARCH_LIVE: "" }).RESEARCH_LIVE).toBe(false);
+    expect(loadEnv({ RESEARCH_LIVE: "false" }).RESEARCH_LIVE).toBe(false);
+    expect(loadEnv({ RESEARCH_LIVE: "true" }).RESEARCH_LIVE).toBe(true);
+  });
+
+  it("refuses a RESEARCH_LIVE that is neither yes nor no, instead of guessing", () => {
+    expect(() => loadEnv({ RESEARCH_LIVE: "maybe" })).toThrow();
   });
 
   it("treats blank values as unset", () => {

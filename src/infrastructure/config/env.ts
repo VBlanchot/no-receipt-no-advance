@@ -23,6 +23,18 @@ const envSchema = z.object({
    */
   API_TOKEN: z.string().optional(),
   /**
+   * The key of every pseudonymous reference (a client, an approver). Optional, and no default is
+   * written anywhere: without it the application draws a random key when it starts. References
+   * then change at each restart, like the cases themselves, which only live in memory.
+   */
+  HMAC_SECRET: z.string().optional(),
+  /**
+   * Off by default, so that a first start, a test and a demo reach no network: the company
+   * research is then answered from the cache alone. "true" lets it ask the register, the gazette
+   * and Vane.
+   */
+  RESEARCH_LIVE: z.stringbool().default(false),
+  /**
    * Layer 3 of the company research: a self-hosted Vane answers web searches. Every value has a
    * default, and a Vane that is not running is a recorded failure: the official layers still answer.
    * Not z.httpUrl(): it refuses `localhost`, which is where Vane runs.
