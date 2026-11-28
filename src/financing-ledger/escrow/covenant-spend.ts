@@ -1,6 +1,7 @@
 /**
- * The transactions that take funds out of an escrow, one per branch of its redeem script: the
- * advance, and the refund once the deadline has passed.
+ * The transactions that take funds out of a covenant: from the advance escrow, one per branch of
+ * its redeem script (the advance, and the refund once the deadline has passed); from the
+ * repayment covenant, the split.
  *
  * They build what they are asked for and do not judge it: paying exactly the advance to the
  * supplier, or waiting for the deadline, is the node's rule, written in the redeem script. That
@@ -13,9 +14,13 @@ import type { SdkScriptPublicKey } from "@/financing-ledger/escrow/covenant-scri
 const ESCROW_INPUT = 0;
 /** Either branch checks one signature; a version 0 input must declare it to afford it. */
 const BRANCH_SIG_OPS = 1;
+/** The repayment covenant checks none: its outputs are fixed, whoever submits them. */
+const NO_SIG_OPS = 0;
+/** What precedes the redeem script in a repayment unlock: nothing to sign, no branch to pick. */
+const NO_SIGNATURE = "";
 /** Nothing is added on top: the fee is what the escrow holds above the single output. */
 const NO_PRIORITY_FEE = 0n;
-/** An anchor is the mark of an advance: a refund carries none, or it would read back as one. */
+/** An anchor is the mark of an advance: nothing else carries one, or it would read back as one. */
 const NO_PAYLOAD = "";
 const HEX = 16;
 const HEX_DIGITS_PER_BYTE = 2;
@@ -89,11 +94,20 @@ export interface SpendSdk<Tx extends SdkTransaction> {
   ): string;
 }
 
-/** What leaves the escrow, whatever the branch: one output, and no change. */
-interface EscrowSpend {
+interface Locked {
   readonly escrowUtxo: EscrowUtxo;
-  /** The redeem script of the escrow, as hex: `buildAdvanceCovenant(...).script`. */
+  /** The redeem script it was locked with, as hex: `build...Covenant(...).script`. */
   readonly script: string;
+}
+
+/** d.ts:173 `IPaymentOutput`. */
+interface Payment {
+  readonly address: string;
+  readonly amount: bigint;
+}
+
+/** What leaves the escrow, whatever the branch: one output, and no change. */
+interface EscrowSpend extends Locked {
   readonly toAddress: string;
   readonly amountSompi: bigint;
 }
@@ -118,19 +132,40 @@ interface RefundSpend extends EscrowSpend {
  */
 function draftSpend<Tx extends SdkTransaction>(
   sdk: SpendSdk<Tx>,
-  spend: EscrowSpend,
-  payload: string,
+  locked: Locked,
+  outputs: readonly Payment[],
+  unlock: { readonly payload: string; readonly sigOps: number },
 ): Tx {
-  if (sdk.payToScriptHashScript(spend.script).script !== spend.escrowUtxo.scriptPublicKey.script) {
+  if (
+    sdk.payToScriptHashScript(locked.script).script !== locked.escrowUtxo.scriptPublicKey.script
+  ) {
     throw new Error("The redeem script is not the one this escrow was locked with.");
   }
   return sdk.createTransaction(
-    [spend.escrowUtxo],
-    [{ address: spend.toAddress, amount: spend.amountSompi }],
+    [locked.escrowUtxo],
+    outputs.map(({ address, amount }) => ({ address, amount })),
     NO_PRIORITY_FEE,
-    payload,
-    BRANCH_SIG_OPS,
+    unlock.payload,
+    unlock.sigOps,
   );
+}
+
+/** A branch spend: the escrow into one output, which the financier signs. */
+function draftBranchSpend<Tx extends SdkTransaction>(
+  sdk: SpendSdk<Tx>,
+  spend: EscrowSpend,
+  payload: string,
+): Tx {
+  const output = { address: spend.toAddress, amount: spend.amountSompi };
+  return draftSpend(sdk, spend, [output], { payload, sigOps: BRANCH_SIG_OPS });
+}
+
+function escrowInput(tx: SdkTransaction): SdkTransactionInput {
+  const input = tx.inputs[ESCROW_INPUT];
+  if (input === undefined) {
+    throw new Error("The SDK built a transaction that does not spend the escrow.");
+  }
+  return input;
 }
 
 interface Unlock {
@@ -147,10 +182,7 @@ function signSpend<Tx extends SdkTransaction>(
   unlock: Unlock,
   financierKey: SdkPrivateKey,
 ): Tx {
-  const input = tx.inputs[ESCROW_INPUT];
-  if (input === undefined) {
-    throw new Error("The SDK built a transaction that does not spend the escrow.");
-  }
+  const input = escrowInput(tx);
   // SighashType.All: the signature covers the output and the lock time, so it cannot be moved
   // to another spend.
   const signature = sdk.createInputSignature(tx, ESCROW_INPUT, financierKey, sdk.SighashType.All);
@@ -166,7 +198,7 @@ export function buildAdvanceSpend<Tx extends SdkTransaction>(
   spend: AdvanceSpend,
   financierKey: SdkPrivateKey,
 ): Tx {
-  const tx = draftSpend(sdk, spend, spend.payload);
+  const tx = draftBranchSpend(sdk, spend, spend.payload);
   return signSpend(sdk, tx, { script: spend.script, branch: sdk.Opcodes.OpTrue }, financierKey);
 }
 
@@ -182,9 +214,24 @@ export function buildRefundSpend<Tx extends SdkTransaction>(
   spend: RefundSpend,
   financierKey: SdkPrivateKey,
 ): Tx {
-  const tx = draftSpend(sdk, spend, NO_PAYLOAD);
+  const tx = draftBranchSpend(sdk, spend, NO_PAYLOAD);
   tx.lockTime = spend.deadlineDaa;
   // The id was computed before the lock time was set, and a node hashes the lock time too.
   tx.finalize();
   return signSpend(sdk, tx, { script: spend.script, branch: sdk.Opcodes.OpFalse }, financierKey);
+}
+
+/**
+ * Unsigned, and ready to submit by anyone: the outputs are whatever the caller asks for, in that
+ * order, and the repayment covenant alone decides whether they are the split
+ * (`buildRepaymentCovenant`). Output 0 is the financier's, output 1 the supplier's; the miner fee
+ * is what the lock holds above the two.
+ */
+export function buildRepaymentSpend<Tx extends SdkTransaction>(
+  sdk: SpendSdk<Tx>,
+  spend: Locked & { readonly outputs: readonly Payment[] },
+): Tx {
+  const tx = draftSpend(sdk, spend, spend.outputs, { payload: NO_PAYLOAD, sigOps: NO_SIG_OPS });
+  escrowInput(tx).signatureScript = sdk.payToScriptHashSignatureScript(spend.script, NO_SIGNATURE);
+  return tx;
 }
