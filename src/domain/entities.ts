@@ -67,7 +67,10 @@ export type RiskAssessment = z.infer<typeof RiskAssessment>;
 export const ResearchFact = RiskAssessment.shape.findings.element.omit({ severity: true });
 export type ResearchFact = z.infer<typeof ResearchFact>;
 
-/** Part of the hashed inputs of a receipt (inputHash), not of the receipt: it pins the sources. */
+/**
+ * Part of the hashed inputs of a receipt (inputHash), not of the receipt: it pins the facts the
+ * model read, and their sources.
+ */
 export const ResearchTrace = z.object({
   engine: z.literal("vane"),
   mode: z.enum(["live", "cache"]),
