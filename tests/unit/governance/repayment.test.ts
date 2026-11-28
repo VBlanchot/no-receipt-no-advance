@@ -46,10 +46,13 @@ describe("splitRepayment", () => {
     expect(split.financierSompi).toBe(57_400_000_000_000_001n);
   });
 
-  it("passes any overpayment on to the supplier", () => {
-    const split = splitRepayment({ ...batipro, paidSompi: 1_000_000_000_005n }, policy);
-
-    expect(split).toEqual({ financierSompi: 920_000_000_000n, supplierSompi: 80_000_000_005n });
+  it("refuses a payment one sompi above the invoice, which the financier would pay out", () => {
+    expect(() => splitRepayment({ ...batipro, paidSompi: 1_000_000_000_001n }, policy)).toThrow(
+      expect.objectContaining({
+        code: "GOVERNANCE_REFUSED",
+        message: "Repayment refused: 1000000000001 sompi paid, 1000000000000 sompi invoiced.",
+      }),
+    );
   });
 
   it("leaves the supplier nothing when the debtor pays exactly what the financier is owed", () => {
