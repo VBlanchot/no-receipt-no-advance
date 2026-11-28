@@ -26,17 +26,17 @@ export const detailOf = (checks: Check[], name: string) =>
   checks.find((one) => one.name === name)?.detail ?? "";
 
 /** The mock ledger and a workflow on it, with the records /verify reads. */
-export function world() {
+export async function world() {
   const clock = clockAt(DECIDED_AT);
   const ledger = new MockLedger(clock.now);
-  const { workflow } = buildWorkflow({ ledger, policy: CURRENT_POLICY, now: clock.now });
+  const { workflow } = await buildWorkflow({ ledger, policy: CURRENT_POLICY, now: clock.now });
   const records: Records = { ledger, findCase: (caseId) => workflow.findCase(caseId) };
   return { workflow, ledger, records };
 }
 
 /** The nominal invoice, decided and paid: 9 KAS advanced on 10. */
 export async function advancedCase() {
-  const made = world();
+  const made = await world();
   const { id } = await made.workflow.submit(demoCase("nominal").invoice, DOCUMENT_TEXT);
   const advanced = await made.workflow.advance(id);
   return { ...made, advanced, receipt: advanced.receipt };

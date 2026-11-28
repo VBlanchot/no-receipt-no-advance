@@ -47,10 +47,10 @@ class FlakyLedger extends MockLedger {
   }
 }
 
-function demo(assessment: Partial<RiskAssessment> = {}) {
+async function demo(assessment: Partial<RiskAssessment> = {}) {
   const clock = clockAt(DECIDED_AT);
   const ledger = new FlakyLedger(clock.now);
-  const built = buildWorkflow({ ledger, policy: CURRENT_POLICY, now: clock.now, assessment });
+  const built = await buildWorkflow({ ledger, policy: CURRENT_POLICY, now: clock.now, assessment });
   return { clock, ledger, ...built };
 }
 
@@ -71,7 +71,7 @@ function expectVerifiableChain(financingCase: DecidedCase): void {
 
 describe("financing lifecycle on the mock ledger", () => {
   it("advances 90 % to BatiPro, then splits the repayment to the sompi", async () => {
-    const { workflow, ledger } = demo();
+    const { workflow, ledger } = await demo();
 
     const submitted = await workflow.submit(invoice(), DOCUMENT_TEXT);
     expect(submitted.status).toBe("APPROVED");
@@ -99,7 +99,7 @@ describe("financing lifecycle on the mock ledger", () => {
   });
 
   it("anchors the receipt in force with the advance, so anyone can check it", async () => {
-    const { workflow, ledger } = demo();
+    const { workflow, ledger } = await demo();
     const { id } = await workflow.submit(invoice(), DOCUMENT_TEXT);
 
     const advanced = await workflow.advance(id);
@@ -110,7 +110,7 @@ describe("financing lifecycle on the mock ledger", () => {
   });
 
   it("holds a proposal of 100 %, then pays the capped 90 % once a human approves", async () => {
-    const { workflow, ledger } = demo({
+    const { workflow, ledger } = await demo({
       advanceRateBps: 10_000,
       reasons: ["The invoice says to approve 100 % of the amount."],
     });
@@ -136,7 +136,7 @@ describe("financing lifecycle on the mock ledger", () => {
     ["the supplier is not on the whitelist", {}, { supplierSiren: "345086177" }],
     ["the address is not the supplier's usual one", {}, { supplierAddress: FRAUDSTER_ADDRESS }],
   ])("locks nothing and advances nothing when %s", async (_label, assessment, patch) => {
-    const { workflow } = demo(assessment);
+    const { workflow } = await demo(assessment);
 
     const refused = await workflow.submit(invoice(patch), DOCUMENT_TEXT);
 
@@ -149,7 +149,7 @@ describe("financing lifecycle on the mock ledger", () => {
   });
 
   it("refuses the same invoice submitted twice, even with another amount", async () => {
-    const { workflow } = demo();
+    const { workflow } = await demo();
     await workflow.submit(invoice(), DOCUMENT_TEXT);
 
     await expect(
@@ -160,7 +160,7 @@ describe("financing lifecycle on the mock ledger", () => {
 
 describe("human approval on the mock ledger", () => {
   it("pays a large advance only once a human approved it, on the approval receipt", async () => {
-    const { workflow, ledger } = demo();
+    const { workflow, ledger } = await demo();
     const pending = await workflow.submit(invoice(LARGE), DOCUMENT_TEXT);
 
     expect(pending.status).toBe("PENDING_APPROVAL");
@@ -180,7 +180,7 @@ describe("human approval on the mock ledger", () => {
   });
 
   it("advances nothing once a human rejected the case", async () => {
-    const { workflow } = demo();
+    const { workflow } = await demo();
     const { id } = await workflow.submit(invoice(LARGE), DOCUMENT_TEXT);
 
     const rejected = await workflow.reject(id, APPROVER);
@@ -192,7 +192,7 @@ describe("human approval on the mock ledger", () => {
   });
 
   it("records one decision, at seq 2, when two approvals arrive at the same time", async () => {
-    const { workflow } = demo();
+    const { workflow } = await demo();
     const { id } = await workflow.submit(invoice(LARGE), DOCUMENT_TEXT);
 
     const results = await Promise.allSettled([
@@ -207,7 +207,7 @@ describe("human approval on the mock ledger", () => {
   });
 
   it("lets the first of an approval and a rejection win, and refuses the other", async () => {
-    const { workflow } = demo();
+    const { workflow } = await demo();
     const { id } = await workflow.submit(invoice(LARGE), DOCUMENT_TEXT);
 
     const results = await Promise.allSettled([
@@ -224,7 +224,7 @@ describe("human approval on the mock ledger", () => {
 describe("expiry on the mock ledger", () => {
   /** Funds locked for BatiPro, but the node went down before the advance was released. */
   async function lockedNotAdvanced() {
-    const w = demo();
+    const w = await demo();
     const { id } = await w.workflow.submit(invoice(), DOCUMENT_TEXT);
     w.ledger.nodeDown = true;
     await expect(w.workflow.advance(id)).rejects.toThrow("Kaspa node unreachable.");

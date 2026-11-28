@@ -25,9 +25,17 @@ const envSchema = z.object({
   /**
    * The key of every pseudonymous reference (a client, an approver). Optional, and no default is
    * written anywhere: without it the application draws a random key when it starts. References
-   * then change at each restart, like the cases themselves, which only live in memory.
+   * then change at each restart, while the cases they name are kept in the database.
    */
   HMAC_SECRET: z.string().optional(),
+  /**
+   * Where the invoice registry is kept. A local SQLite file by default, git-ignored; a
+   * `libsql://` URL for a Turso database, which an online deploy with several instances needs;
+   * `:memory:` for a store that ends with the process, as the tests and end-to-end servers use.
+   */
+  DATABASE_URL: z.string().default("file:.data/proofpay.db"),
+  /** The token of a Turso database, unused for a local file. */
+  DATABASE_AUTH_TOKEN: z.string().optional(),
   /**
    * Off by default, so that a first start, a test and a demo reach no network: the company
    * research is then answered from the cache alone. "true" lets it ask the register, the gazette

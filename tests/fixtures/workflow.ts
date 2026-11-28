@@ -1,12 +1,13 @@
 // What every workflow test injects: a fake risk agent, a counted random source and a hand clock.
 import { RiskAssessment } from "@/domain/entities";
 import type { FinancingLedger } from "@/financing-ledger/types";
-import { InvoiceRegistry } from "@/governance/double-financing";
 import type { GovernancePolicy } from "@/governance/policy";
+import { SqlInvoiceRegistry } from "@/infrastructure/database/invoice-registry";
 import type { AssessRisk, DecidedCase, RiskOpinion } from "@/workflows/decision";
 import { FinancingWorkflow } from "@/workflows/financing";
 
 import { assessmentJson, researchFactsJson, researchJson } from "./batipro";
+import { memoryDatabase } from "./database";
 
 /** Test only: never a real key. */
 export const HMAC_SECRET = "test-only-hmac-secret";
@@ -64,14 +65,15 @@ interface Setup {
 }
 
 /** The composition root of a test: fresh registry, fresh store, nothing shared between tests. */
-export function buildWorkflow(setup: Setup) {
+export async function buildWorkflow(setup: Setup) {
   const { assess, agent } = fakeAgent(setup.assessment);
+  const database = await memoryDatabase();
   const cases = new Map<string, DecidedCase>();
   const workflow = new FinancingWorkflow({
     ledger: setup.ledger,
     policy: setup.policy,
     assess,
-    registry: new InvoiceRegistry(),
+    registry: new SqlInvoiceRegistry(database),
     cases,
     hmacSecret: HMAC_SECRET,
     now: setup.now,

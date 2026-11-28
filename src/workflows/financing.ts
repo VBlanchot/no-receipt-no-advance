@@ -88,7 +88,7 @@ export class FinancingWorkflow {
    */
   async submit(invoice: Invoice, documentText: string): Promise<DecidedCase> {
     const { registry, assess, policy, hmacSecret, random, now } = this.deps;
-    const invoiceRef = registry.register(invoice);
+    const invoiceRef = await registry.register(invoice);
     try {
       const opinion = await assess({ invoice, documentText });
       return this.save(
@@ -105,7 +105,7 @@ export class FinancingWorkflow {
       );
     } catch (error) {
       // No case was opened, so this was not a decision: the invoice stays financeable.
-      registry.release(invoiceRef);
+      await registry.release(invoiceRef);
       throw error;
     }
   }

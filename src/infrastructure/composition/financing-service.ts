@@ -12,11 +12,12 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileCache } from "@/agents/research/research-cache";
 import { loadKaspaSdk, selectLedger } from "@/financing-ledger/index";
 import type { FinancingLedger } from "@/financing-ledger/types";
-import { InvoiceRegistry } from "@/governance/double-financing";
 import { CURRENT_POLICY, type GovernancePolicy } from "@/governance/policy";
 import { caseView } from "@/infrastructure/case-view";
 import { assessFromEnv, type AssessWiring } from "@/infrastructure/composition/assess";
 import { loadEnv } from "@/infrastructure/config/env";
+import { openDatabase } from "@/infrastructure/database/database";
+import { SqlInvoiceRegistry } from "@/infrastructure/database/invoice-registry";
 import { createLogger } from "@/infrastructure/logger";
 import type { DecidedCase } from "@/workflows/decision";
 import { FinancingWorkflow } from "@/workflows/financing";
@@ -33,8 +34,8 @@ export interface FinancingService {
 
 /**
  * One ledger, one invoice registry, one case store and one workflow over them, from what the
- * environment says. Without HMAC_SECRET a key is drawn here: it lasts as long as the cases it
- * names, which are kept in memory, and no default secret has to exist in the repository.
+ * environment says. Without HMAC_SECRET a key is drawn here, so no default secret has to exist in
+ * the repository: it lasts as long as the process.
  */
 export async function buildFinancingService(wiring: AssessWiring): Promise<FinancingService> {
   const { env, fetchImpl, now } = wiring;
@@ -45,11 +46,12 @@ export async function buildFinancingService(wiring: AssessWiring): Promise<Finan
     loadSdk: loadKaspaSdk,
   });
   const policy = CURRENT_POLICY;
+  const database = await openDatabase(env);
   const workflow = new FinancingWorkflow({
     ledger,
     policy,
     assess: assessFromEnv(wiring),
-    registry: new InvoiceRegistry(),
+    registry: new SqlInvoiceRegistry(database),
     cases: new Map(),
     hmacSecret: env.HMAC_SECRET ?? randomBytes(HMAC_SECRET_BYTES).toString("hex"),
     now,

@@ -16,7 +16,7 @@ const workflow = () => demoWorkflow(new MockLedger(now), now);
 
 describe("decideDemoCase", () => {
   it("builds the receipt of the nominal case as the application does: governance, no model", async () => {
-    const decided = await decideDemoCase(workflow(), "nominal");
+    const decided = await decideDemoCase(await workflow(), "nominal");
 
     expect(decided.status).toBe("APPROVED");
     expect(DecisionReceipt.parse(decided.receipt)).toEqual(decided.receipt);
@@ -32,7 +32,7 @@ describe("decideDemoCase", () => {
   });
 
   it("commits to inputs that say no source was researched, and keeps their salt with the case", async () => {
-    const { invoice, inputs, receipt } = await decideDemoCase(workflow(), "nominal");
+    const { invoice, inputs, receipt } = await decideDemoCase(await workflow(), "nominal");
 
     expect(inputs.research).toEqual({
       engine: "vane",
@@ -46,8 +46,8 @@ describe("decideDemoCase", () => {
   });
 
   it("never links two receipts to one client reference: the secret dies with the workflow", async () => {
-    const first = await decideDemoCase(workflow(), "nominal");
-    const second = await decideDemoCase(workflow(), "nominal");
+    const first = await decideDemoCase(await workflow(), "nominal");
+    const second = await decideDemoCase(await workflow(), "nominal");
 
     expect(first.receipt.clientRef).not.toBe(second.receipt.clientRef);
   });
@@ -55,16 +55,20 @@ describe("decideDemoCase", () => {
   it.each(["trapped", "large", "debtor-in-proceedings", "fake-supplier"])(
     "stops on the %s case, which governance holds for a human or refuses",
     async (key) => {
-      await expect(decideDemoCase(workflow(), key)).rejects.toThrow(/there is no advance to lock/);
+      await expect(decideDemoCase(await workflow(), key)).rejects.toThrow(
+        /there is no advance to lock/,
+      );
     },
   );
 
   it("refuses a case the demo does not have", async () => {
-    await expect(decideDemoCase(workflow(), "unknown")).rejects.toThrow(/No demo case is called/);
+    await expect(decideDemoCase(await workflow(), "unknown")).rejects.toThrow(
+      /No demo case is called/,
+    );
   });
 
   it("refuses the same invoice twice in one workflow", async () => {
-    const one = workflow();
+    const one = await workflow();
     await decideDemoCase(one, "nominal");
 
     await expect(decideDemoCase(one, "nominal")).rejects.toMatchObject({
@@ -77,7 +81,7 @@ describe("tamperOneByte", () => {
   it.each(["0", "1", "a"])(
     "changes exactly one character of a receipt whose input hash starts with %s",
     async (first) => {
-      const { receipt } = await decideDemoCase(workflow(), "nominal");
+      const { receipt } = await decideDemoCase(await workflow(), "nominal");
       const genuine = { ...receipt, inputHash: first + receipt.inputHash.slice(1) };
 
       const forged = tamperOneByte(genuine);

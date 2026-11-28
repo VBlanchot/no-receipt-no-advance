@@ -106,7 +106,7 @@ describe("a case on the Kaspa ledger", () => {
       network: NETWORK,
     });
     const clock = clockAt(DECIDED_AT);
-    const { workflow } = buildWorkflow({ ledger, policy: CURRENT_POLICY, now: clock.now });
+    const { workflow } = await buildWorkflow({ ledger, policy: CURRENT_POLICY, now: clock.now });
     const { id } = await workflow.submit(BATIPRO_INVOICE, DOCUMENT_TEXT);
 
     // The node accepts the lock, then drops before the release: the advance is never paid.

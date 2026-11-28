@@ -16,8 +16,15 @@ describe("loadEnv", () => {
       LEDGER: "mock",
       KASPA_NETWORK: "testnet-10",
       RESEARCH_LIVE: false,
+      DATABASE_URL: "file:.data/proofpay.db",
       ...VANE_DEFAULTS,
     });
+  });
+
+  it("reads a Turso database and its token", () => {
+    const turso = { DATABASE_URL: "libsql://proofpay.turso.io", DATABASE_AUTH_TOKEN: "token" };
+
+    expect(loadEnv(turso)).toMatchObject(turso);
   });
 
   it("accepts the real Kaspa ledger on any testnet", () => {
