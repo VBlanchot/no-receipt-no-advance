@@ -29,9 +29,10 @@ const envSchema = z.object({
    */
   HMAC_SECRET: z.string().optional(),
   /**
-   * Where the invoice registry and the cases are kept. A local SQLite file by default, git-ignored;
-   * a `libsql://` URL for a Turso database, which an online deploy with several instances needs;
-   * `:memory:` for a store that ends with the process, as the tests and end-to-end servers use.
+   * Where the cases, the invoice registry and the mock ledger's escrows are kept. A local SQLite
+   * file by default, git-ignored; a `libsql://` URL for a Turso database, which an online deploy
+   * with several instances needs; `:memory:` for a store that ends with the process, as the tests
+   * and the end-to-end servers use.
    */
   DATABASE_URL: z.string().default("file:.data/proofpay.db"),
   /** The token of a Turso database, unused for a local file. */

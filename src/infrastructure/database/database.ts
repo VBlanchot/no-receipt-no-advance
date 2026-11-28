@@ -40,6 +40,20 @@ const MIGRATIONS: readonly (readonly string[])[] = [
       PRIMARY KEY (case_id, seq)
     ) STRICT`,
   ],
+  [
+    // The mock ledger's chain, so the offline demo keeps its escrows across a restart.
+    `CREATE TABLE IF NOT EXISTS mock_escrows (
+      address TEXT PRIMARY KEY,
+      state TEXT NOT NULL,
+      escrow TEXT NOT NULL
+    ) STRICT`,
+    `CREATE TABLE IF NOT EXISTS mock_transactions (
+      txid TEXT PRIMARY KEY,
+      payments TEXT NOT NULL,
+      payload TEXT NOT NULL,
+      at TEXT NOT NULL
+    ) STRICT`,
+  ],
 ];
 
 /**

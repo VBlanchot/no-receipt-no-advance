@@ -7,6 +7,7 @@ import { caseView } from "@/infrastructure/case-view";
 
 import { buildWorkflow, clockAt, DECIDED_AT, DOCUMENT_TEXT } from "../../fixtures/workflow";
 import { demoCase } from "../../fixtures/composition";
+import { memoryMockBook } from "../../fixtures/database";
 
 const policy = CURRENT_POLICY;
 const KASPA = { mode: "kaspa", escrowMode: "covenant" } as const;
@@ -14,7 +15,7 @@ const KASPA = { mode: "kaspa", escrowMode: "covenant" } as const;
 /** A workflow on the mock ledger whose model proposes what the test says. */
 async function world(assessment = {}) {
   const clock = clockAt(DECIDED_AT);
-  const ledger = new MockLedger(clock.now);
+  const ledger = new MockLedger(clock.now, await memoryMockBook());
   const { workflow } = await buildWorkflow({ ledger, policy, now: clock.now, assessment });
   return { workflow, context: { ledger, policy } };
 }

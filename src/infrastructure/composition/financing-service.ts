@@ -19,6 +19,7 @@ import { loadEnv } from "@/infrastructure/config/env";
 import { SqlCaseStore } from "@/infrastructure/database/case-store";
 import { type Database, openDatabase } from "@/infrastructure/database/database";
 import { SqlInvoiceRegistry } from "@/infrastructure/database/invoice-registry";
+import { SqlMockBook } from "@/infrastructure/database/mock-book";
 import { createLogger } from "@/infrastructure/logger";
 import type { DecidedCase } from "@/workflows/decision";
 import { FinancingWorkflow } from "@/workflows/financing";
@@ -51,6 +52,7 @@ export async function buildFinancingService(
     now,
     web: { fetch: fetchImpl, sleep },
     loadSdk: loadKaspaSdk,
+    mockBook: new SqlMockBook(database),
   });
   const policy = CURRENT_POLICY;
   const workflow = new FinancingWorkflow({
@@ -72,11 +74,12 @@ declare global {
 }
 
 /**
- * The service of this server process, built at the first call.
+ * The service of this server process, built at the first call, on the database the environment
+ * names.
  *
  * This is the one deliberate process-wide holder of the application. The cases, the invoice
- * registry and the mock ledger live in memory, so two services would be two worlds: a case
- * opened by one route and unknown to the next, an invoice financed twice. A constant of this
+ * registry and the mock ledger are in the database, but the per-case lock of the workflow is in
+ * the process: two services would let two steps of one case run at once. A constant of this
  * module would not do: `next dev` evaluates the module again for each route it compiles, and a
  * production build may copy it into several bundles. `globalThis` is what all the copies share.
  *

@@ -24,6 +24,9 @@ const SompiValue = z.union([z.bigint(), SompiString.transform((digits) => BigInt
 
 export const Sompi = SompiValue.refine((sompi) => sompi > 0n, "An amount is strictly positive.");
 
+/** What is left to pay someone, which may be nothing: the supplier's balance of a repayment. */
+export const Balance = SompiValue.refine((sompi) => sompi >= 0n, "A balance is never negative.");
+
 export const Score = z.int().min(0).max(100);
 
 /** Rates and fees are whole basis points (1 bp = 0.01 %), so no ratio is ever a float. */
@@ -202,7 +205,7 @@ export const FinancingCase = z.object({
   repayment: z
     .object({
       financierSompi: Sompi,
-      supplierSompi: SompiValue.refine((sompi) => sompi >= 0n, "A balance is never negative."),
+      supplierSompi: Balance,
     })
     .optional(),
   txids: z.object({

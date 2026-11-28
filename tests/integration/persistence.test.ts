@@ -13,6 +13,8 @@ import { refusal } from "../fixtures/workflow";
 const nominal = demoCase("nominal");
 /** Test only: the same key on both sides of the restart, as a deploy sets it. */
 const ENV = { HMAC_SECRET: "test-only-hmac-secret" };
+/** 10 KAS: what the debtor pays for the nominal invoice. */
+const INVOICED = 1_000_000_000n;
 
 let file: Awaited<ReturnType<typeof databaseFile>>;
 const opened: Database[] = [];
@@ -49,5 +51,22 @@ describe("the financing service after a restart", () => {
     await expect(workflow.submit(nominal.invoice, nominal.documentText)).rejects.toMatchObject(
       refusal("DOUBLE_FINANCING"),
     );
+  });
+
+  it("pays, then settles, an advance whose funds were locked before each restart", async () => {
+    const first = await start();
+    const { id } = await first.workflow.submit(nominal.invoice, nominal.documentText);
+    stop();
+    const advanced = await (await start()).workflow.advance(id);
+    stop();
+
+    const { workflow, ledger } = await start();
+    const repaid = await workflow.repay(id, INVOICED);
+
+    expect(repaid).toMatchObject({ status: "REPAID", txids: advanced.txids });
+    expect(await ledger.readAnchor(advanced.txids.advance ?? "")).toMatchObject({
+      receiptHash: receiptHash(advanced.receipt),
+    });
+    await expect(workflow.advance(id)).rejects.toMatchObject(refusal("INVALID_TRANSITION"));
   });
 });

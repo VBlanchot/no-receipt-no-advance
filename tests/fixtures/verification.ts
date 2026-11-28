@@ -6,6 +6,7 @@ import type { Check, Records } from "@/workflows/verification";
 
 import { demoCase } from "./composition";
 import { buildWorkflow, clockAt, DECIDED_AT, DOCUMENT_TEXT } from "./workflow";
+import { memoryMockBook } from "./database";
 
 export const CHECK_NAMES = [
   "receipt-schema",
@@ -28,7 +29,7 @@ export const detailOf = (checks: Check[], name: string) =>
 /** The mock ledger and a workflow on it, with the records /verify reads. */
 export async function world() {
   const clock = clockAt(DECIDED_AT);
-  const ledger = new MockLedger(clock.now);
+  const ledger = new MockLedger(clock.now, await memoryMockBook());
   const { workflow } = await buildWorkflow({ ledger, policy: CURRENT_POLICY, now: clock.now });
   const records: Records = { ledger, findCase: (caseId) => workflow.findCase(caseId) };
   return { workflow, ledger, records };

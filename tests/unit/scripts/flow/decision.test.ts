@@ -8,11 +8,12 @@ import { CURRENT_POLICY, policyHash } from "@/governance/policy";
 import { hashCaseInputs } from "@/workflows/decision";
 
 import { decideDemoCase, demoWorkflow, tamperOneByte } from "../../../../scripts/flow/decision.mjs";
+import { memoryMockBook } from "../../../fixtures/database";
 
 const NOW = new Date("2026-11-28T12:30:00.000Z");
 const now = () => NOW;
 const SUPPLIER = "kaspatest:qpfr6wyqamu5u7rfrp43700f72chrxq57fjauylwc6650jhftk32ql69ad7tt";
-const workflow = () => demoWorkflow(new MockLedger(now), now);
+const workflow = async () => demoWorkflow(new MockLedger(now, await memoryMockBook()), now);
 
 describe("decideDemoCase", () => {
   it("builds the receipt of the nominal case as the application does: governance, no model", async () => {

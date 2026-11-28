@@ -10,6 +10,7 @@ import { CURRENT_POLICY } from "@/governance/policy";
 import { type DecidedCase, hashCaseInputs } from "@/workflows/decision";
 
 import { buildWorkflow, clockAt, DECIDED_AT, DOCUMENT_TEXT, refusal } from "../fixtures/workflow";
+import { memoryMockBook } from "../fixtures/database";
 
 const BATIPRO_SIREN = "745420653";
 const GRANDGROUPE_SIREN = "552037806";
@@ -49,7 +50,7 @@ class FlakyLedger extends MockLedger {
 
 async function demo(assessment: Partial<RiskAssessment> = {}) {
   const clock = clockAt(DECIDED_AT);
-  const ledger = new FlakyLedger(clock.now);
+  const ledger = new FlakyLedger(clock.now, await memoryMockBook());
   const built = await buildWorkflow({ ledger, policy: CURRENT_POLICY, now: clock.now, assessment });
   return { clock, ledger, ...built };
 }
