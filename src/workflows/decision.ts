@@ -37,9 +37,9 @@ export type DecidedCase = FinancingCase & {
 };
 
 /**
- * The inputHash of every receipt of a case. Exported so that /verify recomputes it from the
- * stored case with this function, not with a copy. The amount is hashed as a decimal string, as
- * everywhere: JCS cannot carry a bigint.
+ * The inputHash of every receipt of a case. The inputs are kept off chain with the case, so the
+ * hash can be rebuilt from a stored case with this function, not with a copy; /verify does not
+ * recompute it. The amount is hashed as a decimal string, as everywhere: JCS cannot carry a bigint.
  */
 export function hashCaseInputs(invoice: Invoice, inputs: CaseInputs): string {
   const { salt, ...hashed } = inputs;
@@ -62,9 +62,10 @@ interface Opening {
 
 /**
  * The model proposes, governance decides, and the receipt records what governance decided: the
- * decision, the amount and the reasons are its own. Of the model's answer only the score is kept
- * as it came. The model fields are picked one by one because the receipt schema is strict: a
- * field added by the AI lane must not make a decision fail.
+ * decision and the amount are its own. The reasons are the model's sentences followed by the ones
+ * governance added, and the score is kept as the model gave it. The model fields are picked one
+ * by one because the receipt schema is strict: a field added by the AI lane must not make a
+ * decision fail.
  */
 export function openCase(opening: Opening): DecidedCase {
   const { id, invoice, opinion, policy } = opening;

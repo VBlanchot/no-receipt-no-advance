@@ -116,8 +116,9 @@ export type Escrow = z.infer<typeof Escrow>;
 export const Salt = z.string().regex(/^[0-9a-f]{32}$/, "A salt is 16 bytes in lower-case hex.");
 
 /**
- * What inputHash covers besides the invoice. It stays off chain, with the case, so that /verify
- * can recompute the hash. The document is kept as its hash only: its text may name people (rule 4).
+ * What inputHash covers besides the invoice. It stays off chain, with the case: the hash can be
+ * rebuilt from a stored case, and /verify does not recompute it. The document is kept as its hash
+ * only: its text may name people (rule 4).
  */
 export const CaseInputs = z.object({
   documentHash: Hash32,
