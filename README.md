@@ -19,7 +19,7 @@ receipt of the decision that allows it._
 
 ![Vitest](https://img.shields.io/badge/Vitest-5-6E9F18?logo=vitest&logoColor=white)
 ![Playwright](https://img.shields.io/badge/Playwright-1.65-2EAD33?logo=playwright&logoColor=white)
-![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522.13-339933?logo=nodedotjs&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522.18-339933?logo=nodedotjs&logoColor=white)
 [![CI](https://github.com/VBlanchot/no-receipt-no-advance/actions/workflows/ci.yml/badge.svg)](https://github.com/VBlanchot/no-receipt-no-advance/actions/workflows/ci.yml)
 
 </div>
@@ -138,7 +138,7 @@ Runs offline on a deterministic mock ledger, with frozen AI answers shown as `se
 network.
 
 ```bash
-# Prerequisites: Node ≥ 22.13
+# Prerequisites: Node ≥ 22.18
 npm install
 cp .env.example .env
 # In .env, set API_TOKEN to any random value (openssl rand -hex 32): the API refuses every
