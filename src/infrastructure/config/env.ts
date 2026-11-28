@@ -13,6 +13,11 @@ const envSchema = z.object({
     .regex(/^testnet-\d+$/, "Testnet only: mainnet and real funds are refused.")
     .default("testnet-10"),
   /**
+   * Where the financier's key file is, read for `LEDGER=kaspa` only. A path, never the key: the
+   * key stays in a file outside the repository, out of the environment and of the logs.
+   */
+  KASPA_FINANCIER_KEY_FILE: z.string().optional(),
+  /**
    * The bearer token every API route requires. Optional so the app builds and the tests run with
    * no secret; while it is unset, apiHandler refuses every request instead of running open.
    */

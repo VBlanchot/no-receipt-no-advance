@@ -74,7 +74,7 @@ export class KaspaLedgerError extends Error {
 // from vendor/kaspa-wasm/kaspa.d.ts (rusty-kaspa v2.0.1), narrowed to the argument types used.
 
 /** d.ts:6190 `class PrivateKey`, with d.ts:6198 `toAddress(network: NetworkType | NetworkId | string): Address;` */
-interface FinancierKey extends SdkPrivateKey {
+export interface FinancierKey extends SdkPrivateKey {
   toAddress(network: string): { toString(): string };
 }
 
@@ -108,7 +108,7 @@ interface WalletSdk<Tx, Utxo, Key> {
  * The transaction, UTXO and key types stay those of the SDK handed in: they are only carried.
  * `NoInfer`: the key type is the one of `financierKey`, not the wider union `sign` accepts.
  */
-interface KaspaLedgerDeps<
+export interface KaspaLedgerDeps<
   Tx extends SdkTransaction,
   Utxo extends EscrowUtxo,
   Key extends FinancierKey,

@@ -30,6 +30,16 @@ describe("loadEnv", () => {
     expect(() => loadEnv({ LEDGER: "ethereum" })).toThrow();
   });
 
+  it("reads where the financier's key file is, and needs none for the mock ledger", () => {
+    const keyFile = "/keys/financier.json";
+
+    expect(loadEnv({})).not.toHaveProperty("KASPA_FINANCIER_KEY_FILE");
+    expect(loadEnv({ KASPA_FINANCIER_KEY_FILE: " " })).not.toHaveProperty(
+      "KASPA_FINANCIER_KEY_FILE",
+    );
+    expect(loadEnv({ KASPA_FINANCIER_KEY_FILE: keyFile }).KASPA_FINANCIER_KEY_FILE).toBe(keyFile);
+  });
+
   it("has no API token unless one is set, so the API stays closed by default", () => {
     expect(loadEnv({}).API_TOKEN).toBeUndefined();
     expect(loadEnv({ API_TOKEN: "  " }).API_TOKEN).toBeUndefined();

@@ -118,7 +118,7 @@ interface KaspaRpc<Tx, Utxo> {
   }): Promise<{ transactionId: string }>;
 }
 
-interface RpcSdk<Tx, Utxo, Resolver> {
+export interface RpcSdk<Tx, Utxo, Resolver> {
   /**
    * d.ts:6915 `constructor(config?: IRpcConfig | null);` with, from d.ts:5157,
    * `resolver?: Resolver` and `networkId?: NetworkId | string` (required with a resolver).

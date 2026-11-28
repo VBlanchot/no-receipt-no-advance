@@ -41,7 +41,7 @@ interface DerivesAddress {
 }
 
 /** d.ts:6190 `class PrivateKey`, with `constructor(key: string);` The part of the SDK called here. */
-interface KeySdk<Key extends DerivesAddress> {
+export interface KeySdk<Key extends DerivesAddress> {
   readonly PrivateKey: new (key: string) => Key;
 }
 
