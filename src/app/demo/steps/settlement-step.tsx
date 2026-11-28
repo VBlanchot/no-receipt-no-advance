@@ -47,6 +47,13 @@ export function SettlementStep({ view, demo }: SettlementStepProps) {
         The split is computed by governance, in code: the financier first, the supplier the balance.
         Expiry only returns funds that are still locked once the deadline has passed.
       </p>
+      {view.ledger.mode === "kaspa" && (
+        <p data-testid="repayment-off-chain" className="mt-2 text-xs text-muted">
+          On the Kaspa ledger the debtor pays the financier off chain. The repayment transaction is
+          the financier&apos;s wallet sending the supplier its balance: no script enforces the
+          split.
+        </p>
+      )}
       {view.status === "ADVANCED" && (
         <Actions
           demo={demo}
