@@ -5,8 +5,15 @@ updates:
     schedule:
       interval: weekly
     groups:
+      # Minor and patch bumps travel together; a major gets its own pull request, so one breaking
+      # release cannot hold back all the others.
       dev-dependencies:
         dependency-type: development
+        update-types: [minor, patch]
+    ignore:
+      # typescript-eslint 8 declares typescript ">=4.8.4 <6.1.0": TypeScript 7 waits for it.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule:
