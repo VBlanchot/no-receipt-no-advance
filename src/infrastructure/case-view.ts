@@ -25,11 +25,22 @@ function aiOf({ source, model, usage }: DecisionReceipt) {
   return { source, model: { provider: model.provider, name: model.name }, usage };
 }
 
-/** The whitelist is left out: it lists every supplier, and a case only concerns one. */
-function rulesOf(policy: GovernancePolicy) {
+/**
+ * Of the whitelist only the entry of this supplier leaves: the list names every supplier, and a
+ * case concerns one. Null when the supplier is not on it. Next to the address the invoice asks
+ * to be paid at, it shows the fake-supplier fraud without a word.
+ */
+function rulesOf(policy: GovernancePolicy, supplierSiren: string) {
   const { version, advanceRateCapBps, invoiceCapSompi, approvalThresholdSompi, financierFeeBps } =
     policy;
-  return { version, advanceRateCapBps, invoiceCapSompi, approvalThresholdSompi, financierFeeBps };
+  return {
+    version,
+    advanceRateCapBps,
+    invoiceCapSompi,
+    approvalThresholdSompi,
+    financierFeeBps,
+    usualSupplierAddress: policy.supplierWhitelist[supplierSiren] ?? null,
+  };
 }
 
 /**
@@ -47,7 +58,7 @@ export function caseView(decided: DecidedCase, { ledger, policy }: CaseContext) 
     ai: aiOf(decided.previousReceipts[0] ?? decided.receipt),
     research: decided.inputs.research,
     proposal: decided.proposal,
-    governance: rulesOf(policy),
+    governance: rulesOf(policy, decided.invoice.supplierSiren),
     decision: decided.receipt.output,
     /** Oldest first: the last one is the decision in force. */
     receipts: chain.map((receipt) => ({ hash: receiptHash(receipt), receipt })),

@@ -66,11 +66,26 @@ describe("caseView", () => {
       invoiceCapSompi: 5_000_000_000_000n,
       approvalThresholdSompi: 100_000_000_000n,
       financierFeeBps: 200,
+      usualSupplierAddress: nominal.supplierAddress,
     });
     expect(view.decision.advanceSompi).toBe("900000000");
     expect(view.decision.reasons).toContain(
       "Advance rate capped by policy: 10000 bps proposed, 9000 bps applied.",
     );
+  });
+
+  it("names the usual address of the supplier of the case, and of no other supplier", async () => {
+    const { workflow, context } = world();
+    const paidElsewhere = demoCase("fake-supplier").invoice;
+    const stranger = { ...nominal, supplierSiren: "100000009" };
+
+    const diverted = caseView(await workflow.submit(paidElsewhere, DOCUMENT_TEXT), context);
+    const unknown = caseView(await workflow.submit(stranger, DOCUMENT_TEXT), context);
+
+    expect(diverted.governance.usualSupplierAddress).toBe(nominal.supplierAddress);
+    expect(diverted.invoice.supplierAddress).not.toBe(nominal.supplierAddress);
+    expect(unknown.governance.usualSupplierAddress).toBeNull();
+    expect(Object.values(unknown.governance)).not.toContain(nominal.supplierAddress);
   });
 
   it("lists every receipt with its hash, oldest first, the decision in force last", async () => {
