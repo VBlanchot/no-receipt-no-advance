@@ -28,6 +28,7 @@
     "prepare": "husky"
   },
   "lint-staged": {
+    "*": "node scripts/refuse-secrets.mjs",
     "*.{ts,tsx,js,mjs}": [
       "eslint --fix --max-warnings 0",
       "prettier --write"
