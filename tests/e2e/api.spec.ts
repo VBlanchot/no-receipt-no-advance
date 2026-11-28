@@ -7,15 +7,28 @@ import { E2E_API_TOKEN } from "./api-token";
 
 const authorization = `Bearer ${E2E_API_TOKEN}`;
 
-test.describe("without a token", () => {
-  test("every case route answers 401 in the single error format", async ({ request }) => {
-    const refused = await request.post("/api/cases", { data: { demoCase: "nominal" } });
+/** Well formed, and held by no case: what a route answers for it shows how far the request got. */
+const NO_SUCH_CASE = "/api/cases/case-0000000000000000";
+const CASE_ACTIONS = ["approve", "reject", "advance", "repay", "expire"];
+const ROUTES = [
+  ["GET", "/api/demo-cases"],
+  ["GET", NO_SUCH_CASE],
+  ["POST", "/api/cases"],
+  ...CASE_ACTIONS.map((action) => ["POST", `${NO_SUCH_CASE}/${action}`] as const),
+  ["POST", "/api/verify"],
+] as const;
 
-    expect(refused.status()).toBe(401);
-    expect(await refused.json()).toMatchObject({
-      error: { code: "UNAUTHENTICATED", correlationId: refused.headers()["x-correlation-id"] },
+test.describe("without a token", () => {
+  for (const [method, path] of ROUTES) {
+    test(`${method} ${path} answers 401 in the single error format`, async ({ request }) => {
+      const refused = await request.fetch(path, { method });
+
+      expect(refused.status()).toBe(401);
+      expect(await refused.json()).toMatchObject({
+        error: { code: "UNAUTHENTICATED", correlationId: refused.headers()["x-correlation-id"] },
+      });
     });
-  });
+  }
 });
 
 test.describe("with the token", () => {
@@ -137,7 +150,7 @@ test.describe("with the token", () => {
   });
 
   test("answers 404 for a case that does not exist", async ({ request }) => {
-    const missing = await request.get("/api/cases/case-0000000000000000");
+    const missing = await request.get(NO_SUCH_CASE);
 
     expect(missing.status()).toBe(404);
     expect(await missing.json()).toMatchObject({ error: { code: "CASE_NOT_FOUND" } });
