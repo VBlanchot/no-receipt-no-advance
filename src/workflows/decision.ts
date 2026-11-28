@@ -1,8 +1,10 @@
 import type {
   CaseInputs,
+  CurrentReceipt,
   DecisionReceipt,
   FinancingCase,
   Invoice,
+  ResearchFact,
   ResearchTrace,
   RiskAssessment,
 } from "@/domain/entities";
@@ -18,6 +20,8 @@ export interface RiskOpinion {
   readonly model: Omit<DecisionReceipt["model"], "policyHash">;
   readonly usage: DecisionReceipt["usage"];
   readonly research: ResearchTrace;
+  /** The facts the model read: governance screens them, and checks what the model cites. */
+  readonly researchFacts: readonly ResearchFact[];
 }
 
 /** The port the AI lane implements. The workflow never knows which model answered, or how. */
@@ -31,7 +35,7 @@ export type AssessRisk = (input: {
  * proposal that decision ruled on.
  */
 export type DecidedCase = FinancingCase & {
-  readonly receipt: DecisionReceipt;
+  readonly receipt: CurrentReceipt;
   readonly inputs: CaseInputs;
   readonly proposal: RiskAssessment;
 };
@@ -62,16 +66,18 @@ interface Opening {
 
 /**
  * The model proposes, governance decides, and the receipt records what governance decided: the
- * decision and the amount are its own. The reasons are the model's sentences followed by the ones
- * governance added, and the score is kept as the model gave it. The model fields are picked one
+ * decision and the amount are its own. The model's sentences and governance's reasons are kept
+ * apart, the former as claims, and the score is kept as the model gave it. The model fields are picked one
  * by one because the receipt schema is strict: a field added by the AI lane must not make a
  * decision fail.
  */
 export function openCase(opening: Opening): DecidedCase {
   const { id, invoice, opinion, policy } = opening;
-  const outcome = decideAdvance(invoice, opinion.assessment, policy);
+  const { documentText } = opening;
+  const evidence = { invoice, documentText, researchFacts: opinion.researchFacts };
+  const outcome = decideAdvance(evidence, opinion.assessment, policy);
   const inputs: CaseInputs = {
-    documentHash: sha256Hex(opening.documentText),
+    documentHash: sha256Hex(documentText),
     research: opinion.research,
     salt: opening.salt,
   };
@@ -90,7 +96,8 @@ export function openCase(opening: Opening): DecidedCase {
         score: opinion.assessment.score,
         advanceSompi: outcome.advanceSompi.toString(),
         supplierAddress: invoice.supplierAddress,
-        reasons: outcome.reasons,
+        modelReasons: opinion.assessment.reasons,
+        governanceReasons: outcome.reasons,
       },
     },
     null,
@@ -145,7 +152,10 @@ export function decideByHuman(pending: DecidedCase, human: HumanDecision): Decid
         ...output,
         decision,
         advanceSompi: decision === "grant" ? output.advanceSompi : "0",
-        reasons: [...output.reasons, `${word} by a human approver, ${human.approverRef}.`],
+        governanceReasons: [
+          ...output.governanceReasons,
+          `${word} by a human approver, ${human.approverRef}.`,
+        ],
       },
     },
     pending.receipt,

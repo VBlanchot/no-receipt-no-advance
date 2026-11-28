@@ -240,7 +240,7 @@ describe("FinancingWorkflow.approve and reject", () => {
 
     expect(approved.status).toBe("APPROVED");
     expect(approved.receipt.seq).toBe(2);
-    expect(approved.receipt.output.reasons.at(-1)).toBe(
+    expect(approved.receipt.output.governanceReasons.at(-1)).toBe(
       `Approved by a human approver, ${hmacRef(HMAC_SECRET, APPROVER)}.`,
     );
     expect(JSON.stringify(approved.receipt)).not.toContain("jeanne");

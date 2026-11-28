@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DecisionReceipt } from "@/domain/entities";
+import { CurrentReceipt, DecisionReceipt } from "@/domain/entities";
 import {
   assertChained,
   buildReceipt,
@@ -14,7 +14,7 @@ import {
   verifyReceipt,
 } from "@/financing-ledger/receipt";
 
-import { invoiceJson, receiptJson, researchJson } from "../../fixtures/batipro";
+import { invoiceJson, receiptJson, receiptV1Json, researchJson } from "../../fixtures/batipro";
 
 const ZERO_HASH = "00".repeat(32);
 const OTHER_HASH = "11".repeat(32);
@@ -23,10 +23,10 @@ const SALT = "000102030405060708090a0b0c0d0e0f";
 const SUPPLIER_SCRIPT = `20${"5a".repeat(32)}ac`;
 const ABOVE_2_POW_53 = "9007199254740993";
 
-const genesis = DecisionReceipt.parse(receiptJson);
+const genesis = CurrentReceipt.parse(receiptJson);
 const { schema: _schema, seq: _seq, prevReceiptHash: _prev, ...parts } = genesis;
 
-const withOutput = (patch: Partial<DecisionReceipt["output"]>): DecisionReceipt => ({
+const withOutput = (patch: Partial<CurrentReceipt["output"]>): CurrentReceipt => ({
   ...genesis,
   output: { ...genesis.output, ...patch },
 });
@@ -56,7 +56,7 @@ describe("hmacRef", () => {
   it("has the only shape a receipt accepts as clientRef", () => {
     const clientRef = hmacRef(SECRET, "745420653");
 
-    expect(DecisionReceipt.shape.clientRef.safeParse(clientRef).success).toBe(true);
+    expect(CurrentReceipt.shape.clientRef.safeParse(clientRef).success).toBe(true);
   });
 
   it("names the same value the same way, and another value another way", () => {
@@ -186,6 +186,12 @@ describe("receiptHash", () => {
   // Pinned on purpose: a receipt anchored on chain must hash to the same value forever.
   it("gives the BatiPro receipt its pinned hash", () => {
     expect(receiptHash(genesis)).toBe(
+      "1b834ddc4ad0bdcf007b18ed9c6978af65c78dc29220ba5bd2759c92067b4062",
+    );
+  });
+
+  it("still gives the nrna/1 BatiPro receipt the hash it was anchored under", () => {
+    expect(receiptHash(DecisionReceipt.parse(receiptV1Json))).toBe(
       "4c657c362f7c7179b9c66dc2860e987e5116b917368c5b6d883b8cb06d26dd49",
     );
   });
@@ -193,7 +199,7 @@ describe("receiptHash", () => {
   it("is stable whatever the key order", () => {
     const { output, model, ...rest } = genesis;
     const { decision, ...restOfOutput } = output;
-    const reordered: DecisionReceipt = {
+    const reordered: CurrentReceipt = {
       output: { ...restOfOutput, decision },
       ...rest,
       model,
@@ -223,7 +229,7 @@ describe("verifyReceipt", () => {
     ["one digit of the advance", withOutput({ advanceSompi: "900000000001" })],
     [
       "one letter of a reason",
-      withOutput({ reasons: ["Debtor has no insolvency proceedings on recorD."] }),
+      withOutput({ modelReasons: ["Debtor has no insolvency proceedings on recorD."] }),
     ],
     ["the score", withOutput({ score: 83 })],
     ["the source", { ...genesis, source: "seed" as const }],
@@ -240,7 +246,7 @@ describe("buildReceipt", () => {
     expect(first).toEqual(genesis);
     expect(first.seq).toBe(1);
     expect(first.prevReceiptHash).toBe(ZERO_HASH);
-    expect(first.schema).toBe("nrna/1");
+    expect(first.schema).toBe("nrna/2");
   });
 
   it("links the next receipt to the hash of the previous one", () => {
@@ -329,7 +335,7 @@ describe("receiptCommitment", () => {
     ["the amount", withOutput({ advanceSompi: "900000000001" })],
     ["the seq", { ...genesis, seq: 2 }],
     ["the previous receipt hash", { ...genesis, prevReceiptHash: OTHER_HASH }],
-    ["the receipt", withOutput({ reasons: ["Another reason."] })],
+    ["the receipt", withOutput({ modelReasons: ["Another reason."] })],
   ])("changes with %s", (_label, receipt) => {
     expect(receiptCommitment(receipt, SUPPLIER_SCRIPT)).not.toBe(commitment);
   });

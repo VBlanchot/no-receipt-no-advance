@@ -34,6 +34,13 @@ function proposedAdvance({ invoice, proposal }: CaseJson): string {
   return bpsOf(BigInt(invoice.amount), proposal.advanceRateBps).toString();
 }
 
+/** Every band is listed as the policy holds it: the page reads the rule, it does not apply it. */
+function scoreBands({ governance }: CaseJson): string {
+  return governance.scoreBands
+    .map(({ minScore, rateBps }) => `${percent(rateBps)} from ${minScore}`)
+    .join(", ");
+}
+
 function usualAddress({ governance }: CaseJson): ReactNode {
   return governance.usualSupplierAddress === null ? (
     "The supplier is not on the whitelist."
@@ -61,6 +68,11 @@ function Comparison({ view }: { readonly view: CaseJson }) {
           allowed={
             <span data-testid="rate-cap">at most {percent(governance.advanceRateCapBps)}</span>
           }
+        />
+        <Rule
+          rule="Rate the score earns"
+          proposed={`score ${proposal.score}`}
+          allowed={<span data-testid="score-bands">{scoreBands(view)}, none below</span>}
         />
         <Rule
           rule="Advance"
@@ -117,8 +129,11 @@ export function GovernanceStep({ view, demo }: GovernanceStepProps) {
           policy v{view.governance.version}, written in the receipt by its hash
         </span>
       </p>
-      <ul data-testid="decision-reasons" className="mt-3 list-inside list-disc space-y-1 text-sm">
-        {view.decision.reasons.map((reason) => (
+      <h3 className="mt-4 text-xs tracking-widest text-muted uppercase">
+        Reasons of the code, the only ones that decide
+      </h3>
+      <ul data-testid="decision-reasons" className="mt-2 list-inside list-disc space-y-1 text-sm">
+        {view.decision.governanceReasons.map((reason) => (
           <li key={reason}>{reason}</li>
         ))}
       </ul>

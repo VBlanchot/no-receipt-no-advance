@@ -24,7 +24,7 @@ export const Sompi = z
   .union([z.bigint(), SompiString.transform((digits) => BigInt(digits))])
   .refine((sompi) => sompi > 0n, "An amount is strictly positive.");
 
-const Score = z.int().min(0).max(100);
+export const Score = z.int().min(0).max(100);
 
 /** Rates and fees are whole basis points (1 bp = 0.01 %), so no ratio is ever a float. */
 export const Bps = z.int().min(0).max(10_000);
@@ -40,12 +40,18 @@ export const Invoice = z.object({
 });
 export type Invoice = z.infer<typeof Invoice>;
 
+/**
+ * The model's sentences, bounded: they go into an anchored receipt, so an answer padded with a
+ * page of injected text is refused as invalid output instead of being carried there.
+ */
+const ModelReasons = z.array(Text.max(400)).max(10);
+
 /** The model output, a proposal only: governance caps the rate and sets the advance (rule 1). */
 export const RiskAssessment = z.object({
   decision: Decision,
   score: Score,
   advanceRateBps: Bps,
-  reasons: z.array(Text),
+  reasons: ModelReasons,
   findings: z.array(
     z.object({
       fact: Text,
@@ -58,7 +64,19 @@ export const RiskAssessment = z.object({
 });
 export type RiskAssessment = z.infer<typeof RiskAssessment>;
 
-/** Part of the hashed inputs of a receipt (inputHash), not of the receipt: it pins the sources. */
+/**
+ * What a research source gives the risk agent: a statement, where it can be checked, and its date.
+ * It has the shape of a finding without its severity, so the model can cite it as it is. A
+ * schema, because cached facts are read back from a file. It sits next to the finding it is
+ * derived from: it is an input of every case, whichever source produced it.
+ */
+export const ResearchFact = RiskAssessment.shape.findings.element.omit({ severity: true });
+export type ResearchFact = z.infer<typeof ResearchFact>;
+
+/**
+ * Part of the hashed inputs of a receipt (inputHash), not of the receipt: it pins the facts the
+ * model read, and their sources.
+ */
 export const ResearchTrace = z.object({
   engine: z.literal("vane"),
   mode: z.enum(["live", "cache"]),
@@ -67,13 +85,8 @@ export const ResearchTrace = z.object({
 });
 export type ResearchTrace = z.infer<typeof ResearchTrace>;
 
-/**
- * Strict at every level: an unknown field would be dropped before hashing, so a padded receipt
- * would still verify. Every value is JSON-native, so the receipt can be canonicalised as it is.
- * The first receipt of a case points to 32 zero bytes, so the binary commitment stays fixed-width.
- */
-export const DecisionReceipt = z.strictObject({
-  schema: z.literal("nrna/1"),
+/** What every version of a receipt holds the same way: who decided, on what, when, at what cost. */
+const receiptHead = {
   caseId: Text,
   seq: z.int().min(0),
   prevReceiptHash: Hash32,
@@ -87,14 +100,50 @@ export const DecisionReceipt = z.strictObject({
     outputTokens: z.int().min(0),
     costMicroUsd: z.int().min(0),
   }),
+};
+
+/** What was decided: the only part of a receipt a covenant and a ledger read. */
+const decided = {
+  decision: Decision,
+  score: Score,
+  advanceSompi: SompiString,
+  supplierAddress: TestnetAddress,
+};
+
+/**
+ * The first version, with the model's sentences and governance's in one list: a reader could not
+ * tell a document's words from a rule. It is no longer issued, and still read, so that the
+ * receipts already anchored on testnet keep verifying.
+ */
+const DecisionReceiptV1 = z.strictObject({
+  schema: z.literal("nrna/1"),
+  ...receiptHead,
+  output: z.strictObject({ ...decided, reasons: z.array(Text) }),
+});
+
+/**
+ * The receipt this code issues. The model's reasons are claims, kept as it wrote them, which may
+ * quote whatever the document or a web page made it say; governance's reasons are the rules that
+ * decided, and there is always one.
+ */
+export const CurrentReceipt = z.strictObject({
+  schema: z.literal("nrna/2"),
+  ...receiptHead,
   output: z.strictObject({
-    decision: Decision,
-    score: Score,
-    advanceSompi: SompiString,
-    supplierAddress: TestnetAddress,
-    reasons: z.array(Text),
+    ...decided,
+    modelReasons: ModelReasons,
+    governanceReasons: z.array(Text).min(1),
   }),
 });
+export type CurrentReceipt = z.infer<typeof CurrentReceipt>;
+
+/**
+ * Any receipt that can be verified, whatever its version. Strict at every level: an unknown field
+ * would be dropped before hashing, so a padded receipt would still verify. Every value is
+ * JSON-native, so the receipt can be canonicalised as it is. The first receipt of a case points
+ * to 32 zero bytes, so the binary commitment stays fixed-width.
+ */
+export const DecisionReceipt = z.discriminatedUnion("schema", [DecisionReceiptV1, CurrentReceipt]);
 export type DecisionReceipt = z.infer<typeof DecisionReceipt>;
 
 /**
@@ -132,12 +181,12 @@ export const FinancingCase = z.object({
   invoice: Invoice,
   status: CaseStatus,
   /** The decision in force: the only receipt funds may be locked or released on. */
-  receipt: DecisionReceipt.optional(),
+  receipt: CurrentReceipt.optional(),
   /**
    * The receipts it replaced, oldest first. A human decision chains a new receipt and never edits
    * one, so with `receipt` this is the whole chain of the case.
    */
-  previousReceipts: z.array(DecisionReceipt).default([]),
+  previousReceipts: z.array(CurrentReceipt).default([]),
   inputs: CaseInputs.optional(),
   /**
    * What the model proposed, as it came, before governance: the receipt only holds what was

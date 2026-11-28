@@ -15,7 +15,7 @@ function recordedResearch() {
 }
 
 describe("comparisonInputs", () => {
-  it("prepares the five demo cases, with the invoice amount as sompi", async () => {
+  it("prepares every demo case, with the invoice amount as sompi", async () => {
     const { cases } = await comparisonInputs(recordedResearch());
 
     expect(cases.map(({ key }) => key)).toEqual(DEMO_CASES.map(({ key }) => key));

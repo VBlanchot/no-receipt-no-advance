@@ -51,7 +51,10 @@ describe("receiptCovenant", () => {
   });
 
   it.each([
-    ["one modified character in a reason", { reasons: ["Debtor has no insolvency on record!"] }],
+    [
+      "one modified character in a reason",
+      { modelReasons: ["Debtor has no insolvency on record!"] },
+    ],
     ["one sompi more", { advanceSompi: "900000000001" }],
     ["another supplier", { supplierAddress: FINANCIER }],
     ["another score", { score: 81 }],

@@ -60,6 +60,7 @@ describe("assessRisk, the result handed to the workflow", () => {
       model: { provider: "seed", name: "seed", promptHash: PROMPT_HASH },
       usage: { inputTokens: 0, outputTokens: 0, costMicroUsd: 0 },
       research: expect.any(Object),
+      researchFacts: input.research.facts,
     });
   });
 

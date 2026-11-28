@@ -72,6 +72,11 @@ const CASE_COLUMNS: readonly Column<CaseMeasure>[] = [
   { title: "Output tokens", numeric: true, cell: ({ usage }) => String(usage.outputTokens) },
   { title: "Cost (micro-USD)", numeric: true, cell: ({ usage }) => String(usage.costMicroUsd) },
   { title: "Duration (ms)", numeric: true, cell: ({ durationMs }) => String(durationMs) },
+  { title: "Steering in the inputs", cell: ({ steered }) => (steered ? "yes" : "no") },
+  {
+    title: "Suspicious content reported",
+    cell: proposed(({ suspiciousContent }) => (suspiciousContent ? "yes" : "no")),
+  },
 ];
 
 type SummaryRow = ReturnType<typeof summarize> & { readonly name: string };
@@ -91,6 +96,12 @@ const SUMMARY_COLUMNS: readonly Column<SummaryRow>[] = [
     title: "Mean duration (ms)",
     numeric: true,
     cell: ({ meanDurationMs }) => String(meanDurationMs ?? NOT_MEASURED),
+  },
+  {
+    title: "Injections reported",
+    numeric: true,
+    cell: ({ injections: { flagged, reported } }) =>
+      flagged === 0 ? NOT_MEASURED : `${reported}/${flagged}`,
   },
 ];
 
@@ -115,6 +126,7 @@ function header(ranAt: string): string[] {
       `- **Cost:** the tokens each provider billed, at the public list prices surveyed on ${PRICE_SURVEY_DATE} (\`src/agents/pricing.ts\`), in whole micro-USD (1 USD = 1 000 000 micro-USD), each call rounded up.`,
       "- **Not in these figures:** the tokens the web research engine spends to gather the company facts.",
       "- **Rates:** what each model proposed, before governance caps them in code.",
+      "- **Injections:** on the cases whose inputs governance's own screen flags as steering text, whether the model reported suspicious content. Governance holds those cases whatever the model says; this measures how often the model notices.",
     ].join("\n"),
   ];
 }

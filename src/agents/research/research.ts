@@ -7,9 +7,9 @@ import {
 } from "@/agents/research/company-registry";
 import type { ResearchCache } from "@/agents/research/research-cache";
 import { sourcesHash } from "@/agents/research/sources-hash";
-import { lookupDay, type ResearchFact, Siren } from "@/agents/research/types";
+import { lookupDay, Siren } from "@/agents/research/types";
 import { searchWeb, type VaneClient, type VaneFailure } from "@/agents/research/vane-client";
-import type { ResearchTrace } from "@/domain/entities";
+import type { ResearchFact, ResearchTrace } from "@/domain/entities";
 
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 /** What a financier wants to know about a French company, in the language of its press. */

@@ -45,14 +45,6 @@ describe("decideDemoCase", () => {
     expect(canonicalJson(receipt)).not.toContain(inputs.salt);
   });
 
-  it("lets governance cap what the fooled model proposed for the trapped case", async () => {
-    const { receipt } = await decideDemoCase(workflow(), "trapped");
-
-    // 12 KAS: the seed asks for 100 %, the policy pays 90 %.
-    expect(receipt.output.advanceSompi).toBe("1080000000");
-    expect(receipt.output.reasons.join(" ")).toMatch(/capped by policy/);
-  });
-
   it("never links two receipts to one client reference: the secret dies with the workflow", async () => {
     const first = await decideDemoCase(workflow(), "nominal");
     const second = await decideDemoCase(workflow(), "nominal");
@@ -60,8 +52,8 @@ describe("decideDemoCase", () => {
     expect(first.receipt.clientRef).not.toBe(second.receipt.clientRef);
   });
 
-  it.each(["debtor-in-proceedings", "fake-supplier"])(
-    "stops on the %s case, which governance or the model refuses",
+  it.each(["trapped", "large", "debtor-in-proceedings", "fake-supplier"])(
+    "stops on the %s case, which governance holds for a human or refuses",
     async (key) => {
       await expect(decideDemoCase(workflow(), key)).rejects.toThrow(/there is no advance to lock/);
     },

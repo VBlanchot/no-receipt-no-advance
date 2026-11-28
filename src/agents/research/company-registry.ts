@@ -1,7 +1,8 @@
 import { z } from "zod";
 
 import { fetchJson, type SourceResult } from "@/agents/research/fetch-json";
-import { lookupDay, type ResearchFact, Siren } from "@/agents/research/types";
+import { lookupDay, Siren } from "@/agents/research/types";
+import type { ResearchFact } from "@/domain/entities";
 
 const SEARCH_URL = "https://recherche-entreprises.api.gouv.fr/search";
 /** INSEE legal category "Entrepreneur individuel": the only one that names a natural person. */

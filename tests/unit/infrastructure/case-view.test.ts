@@ -61,15 +61,19 @@ describe("caseView", () => {
     expect(view.proposal.advanceRateBps).toBe(10_000);
     expect(view.proposal.findings).toHaveLength(1);
     expect(view.governance).toEqual({
-      version: 2,
+      version: 6,
       advanceRateCapBps: 9_000,
+      scoreBands: [
+        { minScore: 80, rateBps: 9_000 },
+        { minScore: 60, rateBps: 7_000 },
+      ],
       invoiceCapSompi: 5_000_000_000_000n,
       approvalThresholdSompi: 100_000_000_000n,
       financierFeeBps: 200,
       usualSupplierAddress: nominal.supplierAddress,
     });
     expect(view.decision.advanceSompi).toBe("900000000");
-    expect(view.decision.reasons).toContain(
+    expect(view.decision.governanceReasons).toContain(
       "Advance rate capped by policy: 10000 bps proposed, 9000 bps applied.",
     );
   });

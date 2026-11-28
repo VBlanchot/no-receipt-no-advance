@@ -26,7 +26,9 @@ describe("POST /api/cases/[id]/reject", () => {
       decision: { decision: "refuse", advanceSompi: "0" },
     });
     expect(rejected.body.receipts.map(({ receipt }) => receipt.seq)).toEqual([1, 2]);
-    expect(rejected.body.decision.reasons.at(-1)).toMatch(/^Rejected by a human approver, hmac:/);
+    expect(rejected.body.decision.governanceReasons.at(-1)).toMatch(
+      /^Rejected by a human approver, hmac:/,
+    );
     expect(JSON.stringify(rejected.body)).not.toContain(APPROVER);
   });
 

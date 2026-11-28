@@ -103,7 +103,7 @@ export function DecisionStep({ view }: { readonly view: CaseJson }) {
   return (
     <>
       <Proposal proposal={view.proposal} />
-      <h3 className={HEADING}>Reasons given by the model</h3>
+      <h3 className={HEADING}>Reasons claimed by the model, not verified</h3>
       <ul data-testid="ai-reasons" className="list-inside list-disc space-y-1 text-sm">
         {view.proposal.reasons.map((reason) => (
           <li key={reason}>{reason}</li>

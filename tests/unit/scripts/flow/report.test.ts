@@ -269,7 +269,7 @@ describe("receiptJson", () => {
     const options = await resolveConfig(FILE);
     const text = await receiptJson(receipt, FILE);
 
-    expect(text).toContain('"reasons": ["Debtor has no insolvency proceedings on record."]');
+    expect(text).toContain('"modelReasons": ["Debtor has no insolvency proceedings on record."]');
     await expect(format(text, { ...options, parser: "json" })).resolves.toBe(text);
   });
 });

@@ -71,7 +71,7 @@ test("keeps every check on the receipt file of a paid case", async ({ page }) =>
   await page.goto("/verify");
 
   await page.getByTestId("receipt-file").setInputFiles(fileOf(issued));
-  await expect(page.getByTestId("receipt-input")).toHaveValue(/"schema": "nrna\/1"/);
+  await expect(page.getByTestId("receipt-input")).toHaveValue(/"schema": "nrna\/2"/);
   await page.getByRole("button", { name: "Verify the receipt" }).click();
 
   await expect(page.getByTestId("verdict")).toContainText("Every check holds (8 of 8)");

@@ -3,7 +3,8 @@ import { join } from "node:path";
 
 import { z } from "zod";
 
-import { ResearchFact, Siren } from "@/agents/research/types";
+import { Siren } from "@/agents/research/types";
+import { ResearchFact } from "@/domain/entities";
 
 /**
  * What is kept about one company. It is read back from a file anyone can edit, so it goes through

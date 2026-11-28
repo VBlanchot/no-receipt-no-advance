@@ -24,17 +24,6 @@ describe("POST /api/cases/[id]/advance", () => {
     expect(body.txids.advance).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it("pays the trapped case the capped amount, not the 100 % the model proposed", async () => {
-    const { body } = await advance(await decided("trapped"));
-
-    expect(body).toMatchObject({
-      status: "ADVANCED",
-      proposal: { advanceRateBps: 10000 },
-      invoice: { amount: "1200000000" },
-      escrow: { amount: "1080000000" },
-    });
-  });
-
   it.each(["debtor-in-proceedings", "fake-supplier"])(
     "pays nothing on the refused case %s: 409, no escrow, no transaction",
     async (demoCase) => {
@@ -48,8 +37,8 @@ describe("POST /api/cases/[id]/advance", () => {
     },
   );
 
-  it("holds the large case until a human approves it", async () => {
-    const refused = await advance(await decided("large"));
+  it.each(["large", "trapped"])("holds the %s case until a human approves it", async (key) => {
+    const refused = await advance(await decided(key));
 
     expect(refused.status).toBe(409);
     expect(refused.body).toEqual(apiError("INVALID_TRANSITION"));
