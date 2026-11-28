@@ -1,6 +1,7 @@
 // Where the covenant proof runs: against a synced testnet-10 node, or against nothing at all.
 // Both give the proof the same four things (a DAA score, UTXOs, a way to submit, a way to
-// leave), so a dry run walks through exactly the code a real run does.
+// leave), so a dry run walks through exactly the code a real run does. The go / no-go proof speaks
+// to the node with the raw SDK on purpose: it does not rest on the application's Kaspa client.
 //
 // Vendored SDK signatures used here, copied from vendor/kaspa-wasm/kaspa.d.ts (rusty-kaspa v2.0.1):
 //   export class Resolver { constructor(args?: IResolverConfig | string[] | null); }

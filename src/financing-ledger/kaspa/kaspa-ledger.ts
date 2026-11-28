@@ -36,9 +36,9 @@ import type { Env } from "@/infrastructure/config/env";
 /**
  * The script fixes the single output of the advance, so its fee can only be what is locked above
  * the advance. This margin paid for the spend proven in docs/proofs.md; anything more would be
- * a gift to the miner.
+ * a gift to the miner. The proof script locks with this very constant.
  */
-const FEE_MARGIN_SOMPI = 300_000n;
+export const FEE_MARGIN_SOMPI = 300_000n;
 /** The wallet's generator works out the fee of an ordinary payment by itself. */
 const NO_PRIORITY_FEE = 0n;
 /** A testnet-10 block takes a tenth of a second; the node's UTXO index follows within about one. */

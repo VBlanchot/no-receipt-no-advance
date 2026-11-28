@@ -4,10 +4,11 @@
 // from the frozen seed of the demo case, and the receipt says so (source "seed", no usage).
 import { randomBytes } from "node:crypto";
 
-import { DEMO_CASES, seedAssessmentFor } from "../../src/agents/demo-cases.ts";
-import { sourcesHash } from "../../src/agents/research/sources-hash.ts";
+import { demoSubmission, seedAssessmentFor } from "../../src/agents/demo-cases.ts";
+import { recallCase } from "../../src/agents/research/recall.ts";
+import { memoryCache } from "../../src/agents/research/research-cache.ts";
 import { assessRisk } from "../../src/agents/risk-agent.ts";
-import { DecisionReceipt, Invoice } from "../../src/domain/entities.ts";
+import { DecisionReceipt } from "../../src/domain/entities.ts";
 import { InvoiceRegistry } from "../../src/governance/double-financing.ts";
 import { CURRENT_POLICY } from "../../src/governance/policy.ts";
 import { FinancingWorkflow } from "../../src/workflows/financing.ts";
@@ -15,29 +16,22 @@ import { FinancingWorkflow } from "../../src/workflows/financing.ts";
 const HMAC_SECRET_BYTES = 32;
 
 /**
- * A case nobody researched: no fact, and a trace that says so with what a trace can hold.
- * "cache" because nothing was asked live, and the hash of an empty list of sources, which anyone
- * can recompute: the absence of research is in the inputs the receipt commits to.
- *
- * @param {string} readAt ISO instant
- */
-function unresearched(readAt) {
-  const trace = { engine: "vane", mode: "cache", sourcesHash: sourcesHash([]), queriedAt: readAt };
-  return { trace, facts: [] };
-}
-
-/**
  * The application's workflow with the rules in force, on the given ledger. The HMAC secret is
  * drawn for the run and forgotten with it: the client reference of a published receipt can then
  * be linked back to nothing.
+ *
+ * The research is recalled the way the offline application recalls it, from a cache that holds
+ * nothing: no fact, and a trace that says so ("cache", the hash of an empty list of sources), so
+ * the absence of research is in the inputs the receipt commits to.
  *
  * @param {import("../../src/financing-ledger/types.ts").FinancingLedger} ledger
  * @param {() => Date} now
  */
 export function demoWorkflow(ledger, now) {
+  const unresearched = { cache: memoryCache(), clock: now };
   /** @type {import("../../src/workflows/decision.ts").AssessRisk} */
-  const assess = ({ invoice, documentText }) => {
-    const research = unresearched(now().toISOString());
+  const assess = async ({ invoice, documentText }) => {
+    const research = await recallCase(unresearched, invoice.supplierSiren, invoice.debtorSiren);
     return assessRisk(
       { invoice, documentText, research },
       { provider: null, seedFor: seedAssessmentFor },
@@ -63,11 +57,11 @@ export function demoWorkflow(ledger, now) {
  * @param {string} key the `key` of one of DEMO_CASES
  */
 export async function decideDemoCase(workflow, key) {
-  const demo = DEMO_CASES.find((known) => known.key === key);
-  if (demo === undefined) {
+  const demo = demoSubmission(key);
+  if (demo === null) {
     throw new Error(`No demo case is called "${key}".`);
   }
-  const decided = await workflow.submit(Invoice.parse(demo.invoice), demo.documentText);
+  const decided = await workflow.submit(demo.invoice, demo.documentText);
   if (decided.status !== "APPROVED") {
     throw new Error(`The "${key}" demo case is ${decided.status}: there is no advance to lock.`);
   }
