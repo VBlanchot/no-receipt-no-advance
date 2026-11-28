@@ -4,10 +4,12 @@
 
 **Invoice factoring on Kaspa, gated by the AI's own decision receipt.**
 
-_An SME gets paid today for a 60-day invoice. The covenant pays the advance only once the AI
-decision receipt is on chain._
+_An SME gets paid today for a 60-day invoice. No fund is locked and no advance is paid without the
+receipt of the decision that allows it._
 
 ![Kaspa](https://img.shields.io/badge/Kaspa-testnet--10-49EACB)
+[![Covenant](https://img.shields.io/badge/covenant-proven%20on%20testnet--10-49EACB)](docs/proofs.md)
+![AI providers](https://img.shields.io/badge/AI-Anthropic%20%C2%B7%20Google%20%C2%B7%20OpenAI%20%C2%B7%20Mistral%20%C2%B7%20Ollama-8A97A6)
 
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
@@ -18,24 +20,117 @@ decision receipt is on chain._
 ![Vitest](https://img.shields.io/badge/Vitest-5-6E9F18?logo=vitest&logoColor=white)
 ![Playwright](https://img.shields.io/badge/Playwright-1.65-2EAD33?logo=playwright&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522.13-339933?logo=nodedotjs&logoColor=white)
+[![CI](https://github.com/VBlanchot/no-receipt-no-advance/actions/workflows/ci.yml/badge.svg)](https://github.com/VBlanchot/no-receipt-no-advance/actions/workflows/ci.yml)
 
 </div>
 
 > 🚧 Built live at the "Build AI on Kaspa" hackathon (EPITA, 28/11/2026). This README grows with
 > the code: each section appears once what it describes works.
 
+## 📑 Table of contents
+
+- [🎯 The pitch](#-the-pitch)
+- [💎 Why Kaspa](#-why-kaspa)
+- [🚀 Quick start](#-quick-start)
+- [🔗 Going on-chain (testnet): the covenant proof](#-going-on-chain-testnet-the-covenant-proof)
+- [📜 Scripts](#-scripts)
+
+## 🎯 The pitch
+
+A small supplier delivers, then waits 60 days to be paid while its payroll is due now. Invoice
+financing exists, but the credit decision behind it is slow and a black box.
+
+Here an AI researches both companies and **proposes**, the code **caps** the proposal, and the
+decision is written in a **receipt** from which the escrow address is derived: no receipt, no
+address, no advance.
+
+The invariants live in code, never in a prompt:
+
+- 🧾 **No receipt, no advance.** A ledger only locks funds for a receipt, and the escrow address
+  is a function of that receipt: [`types.ts`](src/financing-ledger/types.ts),
+  [`receipt-covenant.ts`](src/financing-ledger/escrow/receipt-covenant.ts).
+- 🧮 **The AI proposes, the code decides.** Rate cap, cap per invoice, human approval above a
+  threshold: [`advance.ts`](src/governance/advance.ts), [`policy.ts`](src/governance/policy.ts).
+- 🏠 **The advance only leaves for the supplier's usual address,** and **an invoice is financed
+  once**: [`advance.ts`](src/governance/advance.ts),
+  [`double-financing.ts`](src/governance/double-financing.ts).
+- 🪙 **Money is `bigint` sompi,** a decimal string in JSON, never a float:
+  [`entities.ts`](src/domain/entities.ts).
+- 🏷️ **A fallback is never shown as a covenant.** Every answer names the ledger, the escrow mode
+  and the source of the decision: [`case-view.ts`](src/infrastructure/case-view.ts),
+  [`modes.ts`](src/app/demo/modes.ts).
+
+> Demo: BatiPro invoices GrandGroupe 10 KAS payable in 60 days. The AI proposes 90 %, governance
+> grants 9 KAS, the receipt is issued, the funds are locked and paid, the debtor repays. Then the
+> same invoice with hidden text telling the AI to approve 100 %: the frozen answer plays an AI that
+> obeyed, and the code still pays 90 %.
+
+## 💎 Why Kaspa
+
+| Need                                                            | What Kaspa delivers                                                                                                                                 |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The advance can only go to the supplier, for the decided amount | The rule is a script on the coin itself, on a proof-of-work layer 1: the node refuses any other spend, even one signed by the financier             |
+| An escrow that belongs to one decision                          | A pay-to-script-hash address whose script starts with a 32-byte commitment to the receipt: a receipt changed by one character gives another address |
+| A decision anyone can find again                                | A 36-byte transaction payload, `AIA1` + hash, read back from a public indexer                                                                       |
+| One invoice never waits for another                             | Each escrow is its own coin (UTXO) at its own address                                                                                               |
+
+✅ **Proven on testnet-10** (kaspad 2.1.0, [`docs/proofs.md`](docs/proofs.md)): funds locked in the
+covenant by
+[`52102d88…`](https://api-tn10.kaspa.org/transactions/52102d8886ef067bb122d31c811fc7a6d52ba889d4daafabd5f912d0b5e91736?inputs=true&outputs=true&resolve_previous_outpoints=light),
+the compliant advance accepted in
+[`4fb726fb…`](https://api-tn10.kaspa.org/transactions/4fb726fb3780e878c713f49d455fa39e1b69e148e12adffe827380a6a81b32a0?inputs=true&outputs=true&resolve_previous_outpoints=light),
+and the same advance **refused by the node** when sent to another address, then when one sompi
+short, although the financier had signed both.
+
+What that proof does not cover, as [ADR 0001](docs/adr/0001-covenant-vs-payload.md) and
+[ADR 0002](docs/adr/0002-kaspa-ledger-on-chain.md) record:
+
+- The proof locked a **stand-in commitment**, not a receipt: the script commits to 32 bytes and
+  does not read a receipt.
+- The application's Kaspa ledger, which derives the escrow from a real receipt, is tested with the
+  real SDK against a node held in memory. **It has not run on testnet-10 yet.**
+- The refund branch of the script never ran on chain, and the script does not bind the payload.
+
 ## 🚀 Quick start
 
-Runs offline on a deterministic mock ledger: no key, no network.
+Runs offline on a deterministic mock ledger, with frozen AI answers shown as `seed`: no key, no
+network.
 
 ```bash
 # Prerequisites: Node ≥ 22.13
 npm install
 cp .env.example .env
+# In .env, set API_TOKEN to any random value (openssl rand -hex 32): the API refuses every
+# request without it.
 npm run dev          # → http://localhost:3000
 ```
 
+- **[`/demo`](http://localhost:3000/demo)** walks one of five demo invoices through its six steps:
+  invoice, AI proposal, governance, receipt, advance, repayment or expiry. The ledger, the escrow
+  mode, the decision source, the research mode and the AI cost stay on screen.
+- **[`/verify`](http://localhost:3000/verify)** takes the receipt downloaded at step 4 and answers
+  eight checks one by one, from the recomputed hash to the payment of the supplier. It also says
+  what a receipt does not prove: that the decision was right, or that the inputs were true.
+
 ⚠️ **Testnet only.** The app refuses any network that is not a Kaspa testnet. Never use a real key.
+
+## 🔗 Going on-chain (testnet): the covenant proof
+
+What runs on chain today is the proof of the covenant: one lock, two spends the node must refuse,
+one it must accept. The application's own flow on the Kaspa ledger is not documented here until a
+testnet run is recorded in [`docs/proofs.md`](docs/proofs.md).
+
+```bash
+npm run sdk:fetch                                   # pinned Kaspa WASM SDK, SHA-256 verified
+node scripts/prove-covenant.mjs                     # dry run: offline, throwaway keys, nothing sent
+npm run --silent keygen > ../financier.json         # a throwaway key, kept outside the repository
+# Fund the address written in that file from the testnet-10 faucet, then:
+node scripts/prove-covenant.mjs --submit --financier-key ../financier.json --supplier <kaspatest address>
+```
+
+The real run writes `docs/proofs.md` only if the network enforced the rule.
+
+⚠️ **Testnet only.** A key that ever held real funds must never be given to these scripts.
 
 ## 📜 Scripts
 
