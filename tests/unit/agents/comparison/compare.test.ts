@@ -65,12 +65,12 @@ describe("compareModels", () => {
     const rendered = await report;
 
     expect(said).toEqual([
-      "Asking mistral/mistral-small-2603 about 5 cases.",
-      "Asking mistral/mistral-large-2512 about 5 cases.",
+      "Asking mistral/mistral-small-2603 about 6 cases.",
+      "Asking mistral/mistral-large-2512 about 6 cases.",
     ]);
     expect(rendered).toContain("- **Date:** 2026-11-28T14:00:00.000Z");
-    // Five answers of 2 095 tokens in and 503 out, at $0.15 and $0.60 per million tokens.
-    expect(rendered).toMatch(/\| `mistral\/mistral-small-2603` +\| +5\/5 +\| +10475 +\| +2515 +\|/);
+    // Six answers of 2 095 tokens in and 503 out, at $0.15 and $0.60 per million tokens.
+    expect(rendered).toMatch(/\| `mistral\/mistral-small-2603` +\| +6\/6 +\| +12570 +\| +3018 +\|/);
     expect(rendered).toContain("- `anthropic/claude-haiku-5-5`: no API key for anthropic");
     expect(rendered).toContain("- `ollama`: the local Ollama did not answer (network)");
     expect(rendered).not.toContain(API_KEY);

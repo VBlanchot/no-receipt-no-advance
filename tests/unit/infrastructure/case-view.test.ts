@@ -61,7 +61,7 @@ describe("caseView", () => {
     expect(view.proposal.advanceRateBps).toBe(10_000);
     expect(view.proposal.findings).toHaveLength(1);
     expect(view.governance).toEqual({
-      version: 2,
+      version: 3,
       advanceRateCapBps: 9_000,
       invoiceCapSompi: 5_000_000_000_000n,
       approvalThresholdSompi: 100_000_000_000n,

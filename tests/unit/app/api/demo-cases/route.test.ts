@@ -13,7 +13,7 @@ interface Catalogue {
 }
 
 describe("GET /api/demo-cases", () => {
-  it("lists the five demo invoices under the disclaimer", async () => {
+  it("lists the six demo invoices under the disclaimer", async () => {
     const { status, body } = await call<Catalogue>(GET, { method: "GET" });
 
     expect(status).toBe(200);
@@ -24,6 +24,7 @@ describe("GET /api/demo-cases", () => {
       "debtor-in-proceedings",
       "large",
       "fake-supplier",
+      "second-lot",
     ]);
     expect(body.cases[0]).toMatchObject({
       title: "BatiPro invoices GrandGroupe, payable in 60 days",

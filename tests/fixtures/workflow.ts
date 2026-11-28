@@ -6,7 +6,7 @@ import type { GovernancePolicy } from "@/governance/policy";
 import type { AssessRisk, DecidedCase, RiskOpinion } from "@/workflows/decision";
 import { FinancingWorkflow } from "@/workflows/financing";
 
-import { assessmentJson, researchJson } from "./batipro";
+import { assessmentJson, researchFactsJson, researchJson } from "./batipro";
 
 /** Test only: never a real key. */
 export const HMAC_SECRET = "test-only-hmac-secret";
@@ -21,6 +21,7 @@ export function opinionWith(patch: Partial<RiskAssessment> = {}): RiskOpinion {
     model: { provider: "anthropic", name: "claude-haiku-5-5", promptHash: "ab".repeat(32) },
     usage: { inputTokens: 93000, outputTokens: 5300, costMicroUsd: 11950 },
     research: { ...researchJson, engine: "vane", mode: "cache" },
+    researchFacts: researchFactsJson,
   };
 }
 

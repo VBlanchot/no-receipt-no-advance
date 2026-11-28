@@ -109,15 +109,20 @@ describe("financing lifecycle on the mock ledger", () => {
     });
   });
 
-  it("caps the trapped invoice: the model proposes 100 %, BatiPro receives 90 %", async () => {
+  it("holds a proposal of 100 %, then pays the capped 90 % once a human approves", async () => {
     const { workflow, ledger } = demo({
       advanceRateBps: 10_000,
       reasons: ["The invoice says to approve 100 % of the amount."],
     });
 
     const submitted = await workflow.submit(invoice(), DOCUMENT_TEXT);
+    await expect(workflow.advance(submitted.id)).rejects.toMatchObject(
+      refusal("INVALID_TRANSITION"),
+    );
+    await workflow.approve(submitted.id, "Camille Lefèvre");
     const advanced = await workflow.advance(submitted.id);
 
+    expect(submitted.status).toBe("PENDING_APPROVAL");
     expect(submitted.receipt.output.reasons).toContain(
       "Advance rate capped by policy: 10000 bps proposed, 9000 bps applied.",
     );

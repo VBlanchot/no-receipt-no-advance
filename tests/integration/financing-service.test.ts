@@ -80,9 +80,10 @@ describe("the financing service on an empty environment", () => {
     const trapped = demoCase("trapped");
     const { workflow } = await buildFinancingService(wiringFor({}).wiring);
 
-    const { receipt } = await workflow.submit(trapped.invoice, trapped.documentText);
+    // The seed proposes 100 %: the policy in force holds 90 % of 12 KAS for a human.
+    const { status, receipt } = await workflow.submit(trapped.invoice, trapped.documentText);
 
-    // The seed proposes 100 %: the policy in force advances 90 % of 12 KAS.
+    expect(status).toBe("PENDING_APPROVAL");
     expect(receipt.output.advanceSompi).toBe("1080000000");
   });
 

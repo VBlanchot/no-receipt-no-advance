@@ -84,8 +84,8 @@ describe("CURRENT_POLICY", () => {
     expect(CURRENT_POLICY.approvalThresholdSompi).toBeLessThan(CURRENT_POLICY.invoiceCapSompi);
   });
 
-  it("carries the version of the rules it holds: bumped with the threshold", () => {
-    expect(CURRENT_POLICY.version).toBe(2);
+  it("carries the version of the rules it holds: bumped when signs of steering began to hold", () => {
+    expect(CURRENT_POLICY.version).toBe(3);
   });
 
   it("knows the demo supplier and its usual address", () => {

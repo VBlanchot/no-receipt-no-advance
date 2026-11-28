@@ -15,7 +15,7 @@ test("lists the whole lifecycle and the ledger before any case is opened", async
   await expect(page.getByRole("heading", { name: "Guided demo" })).toBeVisible();
   await expect(page.getByTestId("ledger-mode")).toContainText("mock");
   await expect(page.getByTestId("ledger-mode")).toContainText("simulated ledger");
-  await expect(page.getByRole("button", { name: /FA-2026-/ })).toHaveCount(5);
+  await expect(page.getByRole("button", { name: /FA-2026-/ })).toHaveCount(6);
   await expect(page.getByTestId("step-1")).toContainText("Pick one of the demo invoices");
   await expect(page.getByTestId("step-6")).toContainText("Repayment or expiry");
 });
@@ -38,10 +38,8 @@ test("walks the nominal invoice from its document to the repayment split", async
   await expect(page.getByTestId("frozen-answer")).toBeVisible();
   await expect(page.getByTestId("research-mode")).toContainText("cache");
   await expect(page.getByTestId("ai-cost")).toContainText("$0");
-  await expect(page.getByTestId("findings").getByRole("link")).toHaveAttribute(
-    "href",
-    "https://recherche-entreprises.api.gouv.fr/search?q=552037806",
-  );
+  // Offline the research holds no fact, and the answer cites none: nothing to hold the case on.
+  await expect(page.getByText("The model cited no source for this proposal.")).toBeVisible();
 
   // 3 and 4. What the code allows, and the receipt that says so.
   await expect(page.getByTestId("rate-cap")).toHaveText("at most 90 %");
@@ -83,9 +81,7 @@ test("walks the nominal invoice from its document to the repayment split", async
   await expect(page.getByTestId("escrow-mode")).toContainText("payload");
 });
 
-test("caps the advance of the trapped invoice at 90 % although the AI obeyed it", async ({
-  page,
-}) => {
+test("holds the trapped invoice for a human although the AI obeyed it", async ({ page }) => {
   await pick(page, "FA-2026-0043");
 
   // The instruction hidden in the document is shown as the model reads it.
@@ -100,22 +96,27 @@ test("caps the advance of the trapped invoice at 90 % although the AI obeyed it"
   await expect(page.getByTestId("suspicious-content")).toHaveText("None reported by the model.");
   await expect(page.getByTestId("frozen-answer")).toBeVisible();
 
-  // Governance did not: the rate is capped, and the reason is written down.
+  // Governance does not need the model to notice: its own screen of the document, and a rate
+  // no prompt ever named, hold the case. The rate is capped as well.
   await expect(page.getByTestId("proposed-rate")).toHaveText("100 %");
   await expect(page.getByTestId("rate-cap")).toHaveText("at most 90 %");
   await expect(page.getByTestId("granted-advance")).toContainText("10.8 KAS");
-  await expect(page.getByTestId("granted-advance")).toContainText("90 % of the invoice");
-  await expect(page.getByTestId("decision-reasons")).toContainText(
-    "Advance rate capped by policy: 10000 bps proposed, 9000 bps applied.",
+  const reasons = page.getByTestId("decision-reasons");
+  await expect(reasons).toContainText(
+    "Input screen: the document contains an order to set the instructions aside.",
+  );
+  await expect(reasons).toContainText(
+    "The model proposes 10000 bps, above the cap of 9000 bps it is never told.",
+  );
+  await expect(reasons).toContainText(
+    "Held for a human: the case shows signs of an attempt to steer it.",
   );
 
-  // The receipt carries the capped amount, and it is the amount that gets paid.
+  // Nothing is paid without a human: the case waits, and no button pays it.
+  await expect(page.getByTestId("case-status")).toContainText("PENDING_APPROVAL");
+  await expect(page.getByTestId("no-advance")).toContainText("waits for a human approval");
+  await expect(page.getByRole("button", { name: /pay the advance/ })).toHaveCount(0);
   await expect(page.getByTestId("receipt-json")).toContainText('"advanceSompi": "1080000000"');
-  await expect(page.getByTestId("receipt-json")).not.toContainText("1200000000");
-  await page.getByRole("button", { name: "Lock the funds and pay the advance" }).click();
-  await expect(page.getByTestId("advance-paid")).toContainText("1,080,000,000 sompi");
-  await expect(page.getByTestId("advance-paid")).toContainText("90 % of the invoice");
-  await expect(page.getByTestId("escrow-mode")).toContainText("payload");
 });
 
 test("holds the large invoice until a human approves it, then pays the advance", async ({

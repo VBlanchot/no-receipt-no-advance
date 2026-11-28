@@ -62,11 +62,11 @@ export function assessFromEnv(wiring: AssessWiring): AssessRisk {
   const provider = providerFromEnv(wiring.env, wiring.fetchImpl);
   return async ({ invoice, documentText }) => {
     const found = await research(invoice.supplierSiren, invoice.debtorSiren);
-    const { assessment, source, model, usage, failure } = await assessRisk(
+    const { failure, ...opinion } = await assessRisk(
       { invoice, documentText, research: found },
       { provider, seedFor: seedAssessmentFor },
     );
     reportGaps(wiring.log, found, failure);
-    return { assessment, source, model, usage, research: found.trace };
+    return opinion;
   };
 }

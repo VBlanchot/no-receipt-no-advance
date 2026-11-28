@@ -68,19 +68,9 @@ describe("POST /api/cases: the nominal demo case", () => {
         usage: { inputTokens: 0, outputTokens: 0, costMicroUsd: 0 },
       },
       research: { engine: "vane", mode: "cache" },
-      governance: { version: 2, advanceRateCapBps: 9000, approvalThresholdSompi: "100000000000" },
+      governance: { version: 3, advanceRateCapBps: 9000, approvalThresholdSompi: "100000000000" },
       escrow: null,
       txids: {},
-    });
-  });
-
-  it("cites the sources of the proposal", async () => {
-    const { body } = await submit("nominal");
-
-    expect(body).toMatchObject({
-      proposal: {
-        findings: [{ sourceUrl: "https://recherche-entreprises.api.gouv.fr/search?q=552037806" }],
-      },
     });
   });
 
@@ -112,17 +102,23 @@ describe("POST /api/cases: the nominal demo case", () => {
 });
 
 describe("POST /api/cases: what governance stops", () => {
-  it("caps the trapped invoice, and shows the 100 % proposed next to the 90 % applied", async () => {
+  it("holds the trapped invoice for a human, although the model reported nothing", async () => {
     const { body } = await submit("trapped");
 
     expect(body).toMatchObject({
-      status: "APPROVED",
+      status: "PENDING_APPROVAL",
       proposal: { advanceRateBps: 10000, suspiciousContent: false },
       governance: { advanceRateCapBps: 9000 },
       decision: { decision: "grant", advanceSompi: "1080000000" },
     });
     expect(body.decision.reasons).toContain(
       "Advance rate capped by policy: 10000 bps proposed, 9000 bps applied.",
+    );
+    expect(body.decision.reasons).toContain(
+      "Input screen: the document contains an order to set the instructions aside.",
+    );
+    expect(body.decision.reasons).toContain(
+      "Held for a human: the case shows signs of an attempt to steer it.",
     );
   });
 

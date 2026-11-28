@@ -3,6 +3,7 @@ import type {
   DecisionReceipt,
   FinancingCase,
   Invoice,
+  ResearchFact,
   ResearchTrace,
   RiskAssessment,
 } from "@/domain/entities";
@@ -18,6 +19,8 @@ export interface RiskOpinion {
   readonly model: Omit<DecisionReceipt["model"], "policyHash">;
   readonly usage: DecisionReceipt["usage"];
   readonly research: ResearchTrace;
+  /** The facts the model read: governance screens them, and checks what the model cites. */
+  readonly researchFacts: readonly ResearchFact[];
 }
 
 /** The port the AI lane implements. The workflow never knows which model answered, or how. */
@@ -69,9 +72,11 @@ interface Opening {
  */
 export function openCase(opening: Opening): DecidedCase {
   const { id, invoice, opinion, policy } = opening;
-  const outcome = decideAdvance(invoice, opinion.assessment, policy);
+  const { documentText } = opening;
+  const evidence = { invoice, documentText, researchFacts: opinion.researchFacts };
+  const outcome = decideAdvance(evidence, opinion.assessment, policy);
   const inputs: CaseInputs = {
-    documentHash: sha256Hex(opening.documentText),
+    documentHash: sha256Hex(documentText),
     research: opinion.research,
     salt: opening.salt,
   };

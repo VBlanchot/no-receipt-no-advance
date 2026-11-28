@@ -32,6 +32,13 @@ export const assessmentJson = {
   suspiciousContent: false,
 };
 
+/** What the research gave the model: the source its finding cites, with the same date. */
+export const researchFactsJson = assessmentJson.findings.map(({ fact, sourceUrl, date }) => ({
+  fact,
+  sourceUrl,
+  date,
+}));
+
 // The rate cap and the financier fee are left out on purpose: the policy defaults apply.
 export const policyJson = {
   version: 1,

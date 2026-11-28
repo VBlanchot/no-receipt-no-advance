@@ -2,7 +2,7 @@ import type { CaseMeasure } from "@/agents/comparison/measure";
 import type { CompanyResearch } from "@/agents/research/research";
 import { RiskAssessment } from "@/domain/entities";
 
-import { assessmentJson, researchJson } from "./batipro";
+import { assessmentJson, researchFactsJson, researchJson } from "./batipro";
 
 // What the model comparison is fed in tests: a research recorded in the cache, and one measured
 // case in each of its two states (answered, or failed and replaced by the seed).
@@ -42,6 +42,7 @@ export function answeredCase(caseKey: string, patch: Partial<CaseMeasure> = {}):
     model: HAIKU,
     usage: { inputTokens: 10_000, outputTokens: 800, costMicroUsd: 1400 },
     research: { ...researchJson, engine: "vane", mode: "cache" },
+    researchFacts: researchFactsJson,
     ...patch,
   };
 }

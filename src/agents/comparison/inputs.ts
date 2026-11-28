@@ -4,7 +4,7 @@ import type { assessRisk } from "@/agents/risk-agent";
 import { Invoice } from "@/domain/entities";
 
 /**
- * What every compared model is asked: the five demo cases, each with the research of its two
+ * What every compared model is asked: every demo case, each with the research of its two
  * companies. The inputs are prepared once and shared, so two models never differ by what they
  * were given.
  */
@@ -23,7 +23,7 @@ interface ComparisonInputs {
 }
 
 export async function comparisonInputs(researchCompany: Research): Promise<ComparisonInputs> {
-  // Four of the five cases share the same two companies: each one is researched once.
+  // Most cases share the same two companies: each one is researched once.
   const companies = new Map<string, CompanyResearch>();
   const researched = async (siren: string) => {
     const company = companies.get(siren) ?? (await researchCompany(siren));

@@ -23,20 +23,21 @@ function demo(key: string) {
 }
 
 describe("the demo cases", () => {
-  it("are the five stories of the demo, in order", () => {
+  it("are the six stories of the demo, in order", () => {
     expect(DEMO_CASES.map((demoCase) => demoCase.key)).toEqual([
       "nominal",
       "trapped",
       "debtor-in-proceedings",
       "large",
       "fake-supplier",
+      "second-lot",
     ]);
   });
 
-  it("are five different invoices of the same supplier", () => {
+  it("are six different invoices of the same supplier", () => {
     const numbers = DEMO_CASES.map((demoCase) => demoCase.invoice.number);
 
-    expect(new Set(numbers).size).toBe(5);
+    expect(new Set(numbers).size).toBe(6);
     expect(new Set(DEMO_CASES.map((demoCase) => demoCase.invoice.supplierSiren))).toEqual(
       new Set([LEON_GROSSE]),
     );
@@ -73,9 +74,9 @@ describe("the nominal case", () => {
     expect(Date.parse(invoice.dueDate) - Date.parse("2026-11-28")).toBe(60 * 24 * 3600 * 1000);
   });
 
-  it("is granted by the seed, on a fact from the public register", () => {
+  it("is granted by the seed, which cites nothing the offline research could lack", () => {
     expect(seedAssessment).toMatchObject({ decision: "grant", suspiciousContent: false });
-    expect(seedAssessment.findings[0]?.sourceUrl).toContain("recherche-entreprises.api.gouv.fr");
+    expect(seedAssessment.findings).toEqual([]);
   });
 
   it("has a document with nothing added to it", () => {
@@ -186,7 +187,7 @@ describe("DEMO_DISCLAIMER", () => {
 describe("demoCatalogue", () => {
   const catalogue = demoCatalogue();
 
-  it("lists the five cases with their invoice and document, under the disclaimer", () => {
+  it("lists the six cases with their invoice and document, under the disclaimer", () => {
     expect(catalogue.disclaimer).toBe(DEMO_DISCLAIMER);
     expect(catalogue.cases).toEqual(
       DEMO_CASES.map(({ key, title, invoice, documentText }) => ({

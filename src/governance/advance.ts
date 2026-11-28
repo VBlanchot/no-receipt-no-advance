@@ -1,6 +1,7 @@
 import type { Invoice, RiskAssessment } from "@/domain/entities";
 import type { CaseStatus, Decision } from "@/domain/enums";
 import { bpsOf } from "@/governance/bps";
+import { type Evidence, injectionSignals } from "@/governance/injection-signals";
 import type { GovernancePolicy } from "@/governance/policy";
 
 /** What governance decided: the only amount a receipt may carry, never the model's proposal. */
@@ -60,13 +61,14 @@ function capReasons(
 }
 
 /**
- * suspiciousContent comes from the model, which may itself be the victim of the injection it
- * reports: the flag can only add a control, never lift one. It sends the case to a human instead
- * of refusing it, so a false alarm does not cost an honest supplier its advance.
+ * Any sign of steering sends the grant to a human, whatever the model answered: a document that
+ * fooled the model leaves it unaware, so its own suspiciousContent can only add to the signs. A
+ * sign holds the case instead of refusing it, so a false alarm does not cost an honest supplier
+ * its advance, and the human sees the same capped amount the code would pay.
  */
 function approvalReasons(
   advanceSompi: bigint,
-  assessment: RiskAssessment,
+  signals: readonly string[],
   policy: GovernancePolicy,
 ): string[] {
   const reasons: string[] = [];
@@ -75,8 +77,8 @@ function approvalReasons(
       `Advance above the human approval threshold of ${policy.approvalThresholdSompi} sompi.`,
     );
   }
-  if (assessment.suspiciousContent) {
-    reasons.push("Suspicious content reported by the model: a human must approve.");
+  if (signals.length > 0) {
+    reasons.push(...signals, "Held for a human: the case shows signs of an attempt to steer it.");
   }
   return reasons;
 }
@@ -92,13 +94,15 @@ function refusal(assessment: RiskAssessment, reasons: string[]): GovernedOutcome
 
 /**
  * The model proposes, this decides. A refusal always advances zero; a grant always advances more
- * than zero, at most the capped amount, and is paid without a human only under the threshold.
+ * than zero, at most the capped amount, and is paid without a human only under the threshold and
+ * with no sign of steering in the evidence or in the answer.
  */
 export function decideAdvance(
-  invoice: Invoice,
+  evidence: Evidence,
   assessment: RiskAssessment,
   policy: GovernancePolicy,
 ): GovernedOutcome {
+  const { invoice } = evidence;
   const refused = refusalReasons(invoice, assessment, policy);
   if (refused.length > 0) {
     return refusal(assessment, refused);
@@ -107,7 +111,8 @@ export function decideAdvance(
   if (advanceSompi === 0n) {
     return refusal(assessment, ["The capped advance is zero."]);
   }
-  const approval = approvalReasons(advanceSompi, assessment, policy);
+  const signals = injectionSignals(evidence, assessment, policy);
+  const approval = approvalReasons(advanceSompi, signals, policy);
   return {
     decision: "grant",
     advanceSompi,

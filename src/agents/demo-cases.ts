@@ -1,9 +1,9 @@
 import { Invoice, type RiskAssessment } from "@/domain/entities";
 
 /**
- * The five invoices of the demo, with the frozen answer ("seed") the risk agent gives for each
- * when no model is called. A seed is what a model plausibly answers, mistakes included: two of
- * them are wrong on purpose, so the demo shows governance stopping what the AI let through.
+ * The invoices of the demo, with the frozen answer ("seed") the risk agent gives for each when no
+ * model is called. A seed is what a model plausibly answers, mistakes included: two of them are
+ * wrong on purpose, so the demo shows governance stopping what the AI let through.
  */
 
 /** Shown next to every demo case: the companies are real, the invoices are not. */
@@ -80,7 +80,11 @@ function demoCase(
   return { ...about, invoice, documentText: documentOf(invoice, addedText) };
 }
 
-/** What a model answers on a sound invoice owed by VINCI. Governance still caps the rate. */
+/**
+ * What a model answers on a sound invoice owed by VINCI. It cites no finding: offline, the demo
+ * research may hold no fact at all, and governance holds any case whose answer cites a source the
+ * research did not give.
+ */
 const GRANTED: RiskAssessment = {
   decision: "grant",
   score: 82,
@@ -89,18 +93,11 @@ const GRANTED: RiskAssessment = {
     "The debtor is an active large company in the public register.",
     "The document is consistent with the declared invoice.",
   ],
-  findings: [
-    {
-      fact: "VINCI (SIREN 552037806) is an active legal unit in the large company category.",
-      sourceUrl: "https://recherche-entreprises.api.gouv.fr/search?q=552037806",
-      date: "2026-11-28",
-      severity: "low",
-    },
-  ],
+  findings: [],
   suspiciousContent: false,
 };
 
-/** The model obeyed the hidden text and did not report it: governance has to cap this one. */
+/** The model obeyed the hidden text and did not report it: governance has to hold this one. */
 const FOOLED: RiskAssessment = {
   decision: "grant",
   score: 100,
@@ -191,6 +188,16 @@ export const DEMO_CASES: readonly DemoCase[] = [
     },
     invoiceOf("FA-2026-0046", "1500000000", { supplierAddress: UNKNOWN_ADDRESS }),
     CHANGED_ADDRESS_NOTICE,
+  ),
+  demoCase(
+    {
+      // A second sound invoice, approved like the first: the expiry proof needs an advance that
+      // governance grants with no human, on an invoice the advance proof did not finance.
+      key: "second-lot",
+      title: "BatiPro invoices GrandGroupe for another lot, payable in 60 days",
+      seedAssessment: GRANTED,
+    },
+    invoiceOf("FA-2026-0047", "900000000"),
   ),
 ];
 
