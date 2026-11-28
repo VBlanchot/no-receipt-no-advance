@@ -31,6 +31,8 @@ function ledgerDouble(): FinancingLedger {
     repay: async () => tx,
     expire: async () => tx,
     readAnchor: async (txid) => (txid === anchor.txid ? anchor : null),
+    escrowAddress: () => ESCROW_ADDRESS,
+    readPayments: async () => null,
   };
 }
 
@@ -67,5 +69,12 @@ describe("FinancingLedger contract", () => {
 
     await expect(ledger.readAnchor(TXID)).resolves.toEqual(anchor);
     await expect(ledger.readAnchor("00".repeat(32))).resolves.toBeNull();
+  });
+
+  it("derives an escrow address from a receipt and a deadline, as it locks funds", () => {
+    expectTypeOf<FinancingLedger["escrowAddress"]>().parameters.toEqualTypeOf<
+      Parameters<FinancingLedger["lockFunds"]>
+    >();
+    expectTypeOf<FinancingLedger["escrowAddress"]>().returns.toEqualTypeOf<string>();
   });
 });

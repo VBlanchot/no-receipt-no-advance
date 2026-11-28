@@ -1,5 +1,6 @@
 import type { DecisionReceipt, Escrow } from "@/domain/entities";
 import type { EscrowMode } from "@/domain/enums";
+import type { Payment } from "@/financing-ledger/spend-rules";
 import type { Env } from "@/infrastructure/config/env";
 
 export interface TxRef {
@@ -38,4 +39,16 @@ export interface FinancingLedger {
   repay(escrow: Escrow, split: RepaymentSplit): Promise<TxRef>;
   expire(escrow: Escrow): Promise<TxRef>;
   readAnchor(txid: string): Promise<Anchor | null>;
+  /**
+   * The address `lockFunds` would fund for this receipt and deadline, with nothing locked and
+   * nothing read: the same derivation, so /verify can rebuild an escrow address from a receipt
+   * alone and compare it with where the funds really went. Throws for a receipt that cannot have
+   * an escrow on this ledger.
+   */
+  escrowAddress(receipt: DecisionReceipt, deadline: string): string;
+  /**
+   * Whom a transaction paid, as the ledger shows it to anyone. Null for a transaction it does not
+   * know, or does not hold as final yet.
+   */
+  readPayments(txid: string): Promise<readonly Payment[] | null>;
 }

@@ -50,6 +50,8 @@ function recordingLedger() {
       record(`repay ${split.financierSompi} + ${split.supplierSompi}`, TXIDS.repay),
     expire: async () => record("expire", TXIDS.expire),
     readAnchor: async () => null,
+    escrowAddress: () => escrowJson.address,
+    readPayments: async () => null,
   };
   return { ledger, calls, node };
 }

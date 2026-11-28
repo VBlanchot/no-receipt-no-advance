@@ -28,6 +28,7 @@ import {
 } from "@/financing-ledger/kaspa/client";
 import { decodeAnchorPayload, encodeAnchorPayload } from "@/financing-ledger/protocol";
 import { receiptHash } from "@/financing-ledger/receipt";
+import type { Payment } from "@/financing-ledger/spend-rules";
 import type { Anchor, FinancingLedger, RepaymentSplit, TxRef } from "@/financing-ledger/types";
 import type { Env } from "@/infrastructure/config/env";
 
@@ -143,6 +144,19 @@ function anchorOf(transaction: IndexedTransaction): Anchor | null {
   };
 }
 
+/**
+ * Whom an indexed transaction paid, or null while no block has accepted it: until then nobody
+ * was paid. An output that no address stands for is left out: it is no payment to anyone named.
+ */
+function paymentsOf(transaction: IndexedTransaction): Payment[] | null {
+  if (!transaction.accepted) {
+    return null;
+  }
+  return transaction.outputs.flatMap(({ address, amountSompi }) =>
+    address === null ? [] : [{ to: address, sompi: amountSompi }],
+  );
+}
+
 export class KaspaLedger<
   Tx extends SdkTransaction,
   Utxo extends EscrowUtxo,
@@ -231,6 +245,15 @@ export class KaspaLedger<
   async readAnchor(txid: string): Promise<Anchor | null> {
     const transaction = await readTransaction(this.deps.web, txid);
     return transaction === null ? null : anchorOf(transaction);
+  }
+
+  escrowAddress(receipt: DecisionReceipt, deadline: string): string {
+    return this.covenantOf(receipt, deadline).p2shAddress;
+  }
+
+  async readPayments(txid: string): Promise<readonly Payment[] | null> {
+    const transaction = await readTransaction(this.deps.web, txid);
+    return transaction === null ? null : paymentsOf(transaction);
   }
 
   private covenantOf(receipt: DecisionReceipt, deadline: string) {

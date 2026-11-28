@@ -126,7 +126,9 @@ describe("MockLedger.releaseAdvance", () => {
     const { ledger, advance } = await advanced();
 
     expect(advance.txid).toMatch(TXID_SHAPE);
-    expect(ledger.paymentsOf(advance.txid)).toEqual([{ to: SUPPLIER_ADDRESS, sompi: ADVANCE }]);
+    expect(await ledger.readPayments(advance.txid)).toEqual([
+      { to: SUPPLIER_ADDRESS, sompi: ADVANCE },
+    ]);
   });
 
   it("replays to the same transaction ids, whatever the time", async () => {
@@ -193,7 +195,7 @@ describe("MockLedger.repay", () => {
     const repayment = await ledger.repay(escrow, SPLIT);
 
     expect(repayment.txid).toMatch(TXID_SHAPE);
-    expect(ledger.paymentsOf(repayment.txid)).toEqual([
+    expect(await ledger.readPayments(repayment.txid)).toEqual([
       { to: MOCK_FINANCIER_ADDRESS, sompi: 920_000_000_000n },
       { to: SUPPLIER_ADDRESS, sompi: 80_000_000_000n },
     ]);
@@ -258,7 +260,7 @@ describe("MockLedger.expire", () => {
     const expiry = await ledger.expire(escrow);
 
     expect(expiry.txid).toMatch(TXID_SHAPE);
-    expect(ledger.paymentsOf(expiry.txid)).toEqual([
+    expect(await ledger.readPayments(expiry.txid)).toEqual([
       { to: MOCK_FINANCIER_ADDRESS, sompi: ADVANCE },
     ]);
   });
@@ -317,7 +319,7 @@ describe("MockLedger.readAnchor", () => {
     const { ledger } = await advanced();
 
     await expect(ledger.readAnchor("00".repeat(32))).resolves.toBeNull();
-    expect(ledger.paymentsOf("00".repeat(32))).toBeNull();
+    expect(await ledger.readPayments("00".repeat(32))).toBeNull();
   });
 
   it("returns no anchor for a transaction that carries no receipt", async () => {
@@ -326,5 +328,46 @@ describe("MockLedger.readAnchor", () => {
 
     await expect(ledger.readAnchor(escrow.lockTxid)).resolves.toBeNull();
     await expect(ledger.readAnchor(repayment.txid)).resolves.toBeNull();
+  });
+});
+
+describe("MockLedger.escrowAddress", () => {
+  it("gives, with nothing locked, the address lockFunds then funds", async () => {
+    const { ledger } = ledgerAt(BEFORE_DEADLINE);
+
+    const address = ledger.escrowAddress(receipt);
+    const escrow = await ledger.lockFunds(receipt, DEADLINE);
+
+    expect(address).toBe(escrow.address);
+  });
+
+  it("locks nothing by itself: the escrow can still be funded, once", async () => {
+    const { ledger } = ledgerAt(BEFORE_DEADLINE);
+    ledger.escrowAddress(receipt);
+    ledger.escrowAddress(receipt);
+
+    await expect(ledger.lockFunds(receipt, DEADLINE)).resolves.toMatchObject({ amount: ADVANCE });
+  });
+
+  it("gives another address to a receipt modified by one character", async () => {
+    const { ledger, escrow } = await funded();
+
+    expect(ledger.escrowAddress(tampered)).not.toBe(escrow.address);
+  });
+});
+
+describe("MockLedger.readPayments", () => {
+  it("shows that the lock paid the advance to the escrow address", async () => {
+    const { ledger, escrow } = await funded();
+
+    expect(await ledger.readPayments(escrow.lockTxid)).toEqual([
+      { to: escrow.address, sompi: ADVANCE },
+    ]);
+  });
+
+  it("knows nothing of a transaction it never recorded", async () => {
+    const { ledger } = await funded();
+
+    expect(await ledger.readPayments("00".repeat(32))).toBeNull();
   });
 });

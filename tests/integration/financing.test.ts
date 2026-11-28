@@ -85,13 +85,13 @@ describe("financing lifecycle on the mock ledger", () => {
       supplierAddress: BATIPRO_ADDRESS,
       deadline: DEADLINE,
     });
-    expect(ledger.paymentsOf(advanced.txids.advance ?? "")).toEqual([
+    expect(await ledger.readPayments(advanced.txids.advance ?? "")).toEqual([
       { to: BATIPRO_ADDRESS, sompi: 900n * KAS },
     ]);
 
     const repaid = await workflow.repay(submitted.id, 1_000n * KAS);
     expect(repaid.status).toBe("REPAID");
-    expect(ledger.paymentsOf(repaid.txids.repayment ?? "")).toEqual([
+    expect(await ledger.readPayments(repaid.txids.repayment ?? "")).toEqual([
       { to: MOCK_FINANCIER_ADDRESS, sompi: 920n * KAS },
       { to: BATIPRO_ADDRESS, sompi: 80n * KAS },
     ]);
@@ -121,7 +121,7 @@ describe("financing lifecycle on the mock ledger", () => {
     expect(submitted.receipt.output.reasons).toContain(
       "Advance rate capped by policy: 10000 bps proposed, 9000 bps applied.",
     );
-    expect(ledger.paymentsOf(advanced.txids.advance ?? "")).toEqual([
+    expect(await ledger.readPayments(advanced.txids.advance ?? "")).toEqual([
       { to: BATIPRO_ADDRESS, sompi: 900n * KAS },
     ]);
   });
@@ -164,7 +164,7 @@ describe("human approval on the mock ledger", () => {
     await workflow.approve(pending.id, APPROVER);
     const advanced = await workflow.advance(pending.id);
 
-    expect(ledger.paymentsOf(advanced.txids.advance ?? "")).toEqual([
+    expect(await ledger.readPayments(advanced.txids.advance ?? "")).toEqual([
       { to: BATIPRO_ADDRESS, sompi: 18_000n * KAS },
     ]);
     await expect(ledger.readAnchor(advanced.txids.advance ?? "")).resolves.toMatchObject({
@@ -242,7 +242,7 @@ describe("expiry on the mock ledger", () => {
     const expired = await workflow.expire(id);
 
     expect(expired.status).toBe("EXPIRED");
-    expect(ledger.paymentsOf(expired.txids.expiry ?? "")).toEqual([
+    expect(await ledger.readPayments(expired.txids.expiry ?? "")).toEqual([
       { to: MOCK_FINANCIER_ADDRESS, sompi: 900n * KAS },
     ]);
     await expect(workflow.advance(id)).rejects.toMatchObject(refusal("INVALID_TRANSITION"));
@@ -254,7 +254,7 @@ describe("expiry on the mock ledger", () => {
     const advanced = await workflow.advance(id);
 
     expect(advanced.status).toBe("ADVANCED");
-    expect(ledger.paymentsOf(advanced.txids.advance ?? "")).toEqual([
+    expect(await ledger.readPayments(advanced.txids.advance ?? "")).toEqual([
       { to: BATIPRO_ADDRESS, sompi: 900n * KAS },
     ]);
   });

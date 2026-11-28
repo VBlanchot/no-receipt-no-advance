@@ -154,8 +154,12 @@ export class MockLedger implements FinancingLedger {
     return { txid, receiptHash, issuerAddress: MOCK_FINANCIER_ADDRESS, anchoredAt: transaction.at };
   }
 
-  /** Not on FinancingLedger: on Kaspa an explorer answers this. Tests read whom a spend paid. */
-  paymentsOf(txid: string): readonly Payment[] | null {
+  /** The mock has no clock in its script, so the deadline plays no part in the address. */
+  escrowAddress(receipt: DecisionReceipt): string {
+    return mockEscrowAddress(receipt);
+  }
+
+  async readPayments(txid: string): Promise<readonly Payment[] | null> {
     return this.transactions.get(txid)?.payments ?? null;
   }
 
