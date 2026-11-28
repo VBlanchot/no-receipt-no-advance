@@ -1,6 +1,6 @@
 // The API as Next.js really serves it: routing, dynamic segments, authentication and JSON, on the
 // offline mock ledger. Each demo invoice can be financed once per server, so every spec file
-// keeps to its own demo cases: this one uses "debtor-in-proceedings" and "large".
+// keeps to its own demo cases: this one uses "fake-supplier" and "large".
 import { expect, test } from "@playwright/test";
 
 import { E2E_API_TOKEN } from "./api-token";
@@ -31,11 +31,11 @@ test.describe("with the token", () => {
     expect(JSON.stringify(cases)).not.toContain("seedAssessment");
   });
 
-  test("refuses the invoice of a debtor in proceedings, and reads the case back", async ({
+  test("refuses an invoice paid to an unusual address, and reads the case back", async ({
     request,
   }) => {
     const submitted = await request.post("/api/cases", {
-      data: { demoCase: "debtor-in-proceedings" },
+      data: { demoCase: "fake-supplier" },
     });
     const decided = await submitted.json();
 
@@ -45,14 +45,18 @@ test.describe("with the token", () => {
       ledger: { mode: "mock", escrowMode: "payload" },
       ai: { source: "seed" },
       research: { mode: "cache" },
-      decision: { decision: "refuse", advanceSompi: "0" },
+      decision: {
+        decision: "refuse",
+        advanceSompi: "0",
+        reasons: expect.arrayContaining(["Supplier address is not the usual address on file."]),
+      },
     });
 
     const found = await request.get(`/api/cases/${decided.id}`);
     expect(await found.json()).toEqual(decided);
 
     const again = await request.post("/api/cases", {
-      data: { demoCase: "debtor-in-proceedings" },
+      data: { demoCase: "fake-supplier" },
     });
     expect(again.status()).toBe(409);
   });
