@@ -53,7 +53,7 @@ const SINGLE_OUTPUT = 1n;
 // The SDK is a parameter so that hashing a receipt or reading a case never loads the WASM.
 
 /** d.ts:7099 `class ScriptPublicKey { readonly script: string; version: number; }` */
-interface SdkScriptPublicKey {
+export interface SdkScriptPublicKey {
   readonly version: number;
   /** Hex, without the version. */
   readonly script: string;
