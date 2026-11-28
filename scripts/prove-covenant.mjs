@@ -23,7 +23,7 @@
 //     toAddress(network: NetworkType | NetworkId | string): Address; }
 //   export class PrivateKey { constructor(key: string); }
 //   export class Transaction { readonly id: string; }
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { dirname } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
@@ -40,6 +40,7 @@ import {
   assertOutsideRepository,
   loadFinancierKey,
 } from "../src/financing-ledger/kaspa/financier-key.ts";
+import { withSection } from "./flow/report.mjs";
 import { parseProofOptions } from "./proof/inputs.mjs";
 import { renderProofs } from "./proof/report.mjs";
 import { proofFailures } from "./proof/verdict.mjs";
@@ -241,7 +242,9 @@ async function realRun(options) {
       throw new Error(`NO-GO, docs/proofs.md was not written:\n- ${failures.join("\n- ")}`);
     }
     mkdirSync(dirname(PROOFS_FILE), { recursive: true });
-    writeFileSync(PROOFS_FILE, renderProofs({ ...run, indexed }));
+    // The file also holds the receipt-bound flow of run-tn10-flow.mjs: only this section is redone.
+    const written = existsSync(PROOFS_FILE) ? readFileSync(PROOFS_FILE, "utf8") : "";
+    writeFileSync(PROOFS_FILE, withSection(written, renderProofs({ ...run, indexed })));
     process.stdout.write(`GO: the network enforced the covenant. Written to ${PROOFS_FILE}\n`);
   } finally {
     await chain.close();

@@ -35,15 +35,18 @@ export async function receiptJson(receipt, file) {
 
 /**
  * The document with this section in it, once: a section is a level-one heading and what follows
- * it, so the covenant proof above stays byte for byte and a new run replaces the previous one.
+ * it. A new run takes the place of the previous one, a first run goes last, and every other
+ * section stays byte for byte: two scripts write docs/proofs.md and neither erases the other.
  *
- * @param {string} document
+ * @param {string} document "" when the file does not exist yet
  * @param {string} section
  */
 export function withSection(document, section) {
   const [title] = section.split("\n");
-  const others = document.split(/^(?=# )/m).filter((part) => !part.startsWith(`${title}\n`));
-  return `${[...others, section].map((part) => part.trimEnd()).join("\n\n")}\n`;
+  const parts = document.split(/^(?=# )/m).filter((part) => part.trim() !== "");
+  const previous = parts.findIndex((part) => part.startsWith(`${title}\n`));
+  parts[previous === -1 ? parts.length : previous] = section;
+  return `${parts.map((part) => part.trimEnd()).join("\n\n")}\n`;
 }
 
 /**
