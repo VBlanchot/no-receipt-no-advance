@@ -18,7 +18,7 @@ const NO_PRIORITY_FEE = 0n;
 // vendor/kaspa-wasm/kaspa.d.ts (rusty-kaspa v2.0.1), narrowed to the argument types used here.
 
 /** d.ts:811 `interface IUtxoEntry`, which a `UtxoEntryReference` read from a node also satisfies. */
-interface EscrowUtxo {
+export interface EscrowUtxo {
   readonly outpoint: { readonly transactionId: string; readonly index: number };
   readonly amount: bigint;
   readonly scriptPublicKey: SdkScriptPublicKey;
@@ -32,16 +32,16 @@ interface SdkTransactionInput {
 }
 
 /** d.ts:7155 `class Transaction { get inputs(): TransactionInput[]; }` */
-interface SdkTransaction {
+export interface SdkTransaction {
   readonly inputs: SdkTransactionInput[];
 }
 
 /** d.ts:6190 `class PrivateKey { toPublicKey(): PublicKey; }`, only ever handed back to the SDK. */
-interface SdkPrivateKey {
+export interface SdkPrivateKey {
   toPublicKey(): unknown;
 }
 
-interface SpendSdk<Tx extends SdkTransaction> {
+export interface SpendSdk<Tx extends SdkTransaction> {
   /** d.ts:451 `enum Opcodes { OpTrue = 81 }` */
   readonly Opcodes: { readonly OpTrue: number };
   /** d.ts:731 `enum SighashType { All = 0 }` */
@@ -85,7 +85,10 @@ interface AdvanceSpend {
   readonly script: string;
   readonly toAddress: string;
   readonly amountSompi: bigint;
-  /** `encodeAnchorPayload(commitment)`: the spend is also the anchor of the receipt. */
+  /**
+   * `encodeAnchorPayload(receiptHash(receipt))`: the spend is also the anchor of the receipt. The
+   * script does not check it (docs/adr/0002-kaspa-ledger-on-chain.md).
+   */
   readonly payload: string;
 }
 

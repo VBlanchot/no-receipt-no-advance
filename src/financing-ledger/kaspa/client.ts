@@ -47,7 +47,7 @@ export class KaspaClientError extends Error {
 }
 
 /** The SDK throws bare strings as often as errors (`@throws string` all over kaspa.d.ts). */
-function reasonOf(failure: unknown): string {
+export function reasonOf(failure: unknown): string {
   return failure instanceof Error ? failure.message : String(failure);
 }
 
@@ -139,7 +139,7 @@ interface NodeLink {
   readonly sleep: Sleep;
 }
 
-interface KaspaClient<Tx, Utxo> {
+export interface KaspaClient<Tx, Utxo> {
   utxosOf(address: string): Promise<Utxo[]>;
   /** Resolves to the transaction id the node returned. */
   submit(transaction: Tx): Promise<string>;
@@ -256,7 +256,7 @@ const IndexedTransaction = z
       amountSompi: output.amount,
     })),
   }));
-type IndexedTransaction = z.infer<typeof IndexedTransaction>;
+export type IndexedTransaction = z.infer<typeof IndexedTransaction>;
 
 /** What `globalThis.fetch` returns, as far as it is used here. */
 interface HttpResponse {
@@ -265,7 +265,7 @@ interface HttpResponse {
   json(): Promise<unknown>;
 }
 
-interface Web {
+export interface Web {
   fetch(url: string): Promise<HttpResponse>;
   readonly sleep: Sleep;
 }

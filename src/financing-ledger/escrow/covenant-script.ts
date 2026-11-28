@@ -92,7 +92,7 @@ type OpcodeName =
   | "OpTxOutputAmount"
   | "OpTxOutputSpk";
 
-interface CovenantSdk {
+export interface CovenantSdk {
   /** d.ts:7063 `constructor(options?: ScriptBuilderOptions | null);` */
   readonly ScriptBuilder: new () => SdkScriptBuilder;
   readonly Opcodes: Readonly<Record<OpcodeName, number>>;
