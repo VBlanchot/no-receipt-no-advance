@@ -26,10 +26,14 @@ export type AssessRisk = (input: {
   documentText: string;
 }) => Promise<RiskOpinion>;
 
-/** A case as the workflow stores it: it never exists without its decision and its inputs. */
+/**
+ * A case as the workflow stores it: it never exists without its decision, its inputs and the
+ * proposal that decision ruled on.
+ */
 export type DecidedCase = FinancingCase & {
   readonly receipt: DecisionReceipt;
   readonly inputs: CaseInputs;
+  readonly proposal: RiskAssessment;
 };
 
 /**
@@ -90,7 +94,16 @@ export function openCase(opening: Opening): DecidedCase {
     },
     null,
   );
-  return { id, invoice, status: outcome.status, receipt, previousReceipts: [], inputs, txids: {} };
+  return {
+    id,
+    invoice,
+    status: outcome.status,
+    receipt,
+    previousReceipts: [],
+    inputs,
+    proposal: opinion.assessment,
+    txids: {},
+  };
 }
 
 const HUMAN_VERDICTS = {

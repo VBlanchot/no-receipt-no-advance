@@ -138,6 +138,11 @@ export const FinancingCase = z.object({
    */
   previousReceipts: z.array(DecisionReceipt).default([]),
   inputs: CaseInputs.optional(),
+  /**
+   * What the model proposed, as it came, before governance: the receipt only holds what was
+   * decided. Kept off chain so a case can show the proposal next to the cap, and what it cited.
+   */
+  proposal: RiskAssessment.optional(),
   escrow: Escrow.optional(),
   txids: z.object({
     advance: Hash32.optional(),

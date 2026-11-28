@@ -250,6 +250,15 @@ describe("FinancingCase", () => {
     expect(approved.inputs).toEqual(inputs);
   });
 
+  it("keeps the proposal of the model, and refuses one that is not an assessment", () => {
+    const proposed = FinancingCase.parse({ ...scored, proposal: assessmentJson });
+
+    expect(proposed.proposal?.advanceRateBps).toBe(9000);
+    expect(accepts(FinancingCase, { ...scored, proposal: { ...assessmentJson, score: 101 } })).toBe(
+      false,
+    );
+  });
+
   it("refuses a replaced receipt that is not a receipt", () => {
     const padded = { ...receiptJson, note: "approved by phone" };
 

@@ -56,6 +56,17 @@ describe("openCase", () => {
     );
   });
 
+  it("keeps what the model proposed next to what was decided, with what it cited", () => {
+    const fooled = opinionWith({ advanceRateBps: 10_000 });
+
+    const opened = open({ opinion: fooled });
+
+    expect(opened.proposal).toEqual(fooled.assessment);
+    expect(opened.proposal.advanceRateBps).toBe(10_000);
+    expect(opened.proposal.findings).toHaveLength(1);
+    expect(opened.receipt.output.advanceSompi).toBe("900000000000");
+  });
+
   it("records the refusal of the model as a receipt that advances nothing", () => {
     const refused = open({ assessment: { decision: "refuse", score: 12 } });
 
@@ -190,6 +201,7 @@ describe("decideByHuman", () => {
     expect(approved.receipt.timestamp).toBe(DECIDED_LATER);
     expect(approved.receipt.usage).toEqual({ inputTokens: 0, outputTokens: 0, costMicroUsd: 0 });
     expect(approved.inputs).toEqual(pending.inputs);
+    expect(approved.proposal).toEqual(pending.proposal);
   });
 
   it("leaves the pending case and its receipt untouched", () => {
