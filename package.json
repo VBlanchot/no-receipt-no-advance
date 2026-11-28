@@ -22,6 +22,7 @@
     "quality": "npm run format:check && npm run lint && npm run typecheck && npm run dup && npm run deadcode && npm run test:coverage",
     "quality:full": "npm run quality && npm run test:e2e",
     "sdk:fetch": "node scripts/fetch-kaspa-sdk.mjs",
+    "keygen": "node scripts/keygen.mjs",
     "prepare": "husky"
   },
   "lint-staged": {

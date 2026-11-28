@@ -48,3 +48,4 @@ npm run dev          # → http://localhost:3000
 | `npm test`             | Unit tests (Vitest)                                                           |
 | `npm run test:e2e`     | End-to-end tests (Playwright)                                                 |
 | `npm run sdk:fetch`    | Fetch the pinned Kaspa WASM SDK into `vendor/` (SHA-256 verified)             |
+| `npm run keygen`       | Print a throwaway testnet keypair as JSON (needs `sdk:fetch` first)           |
