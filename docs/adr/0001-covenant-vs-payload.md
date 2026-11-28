@@ -1,8 +1,10 @@
 # ADR 0001: the advance is held by a covenant, not by a payload convention
 
-- **Status:** accepted on 2026-11-28. This is the **go** of the go / no-go.
-- **Evidence:** [`docs/proofs.md`](../proofs.md), written by `scripts/prove-covenant.mjs` from a
-  real testnet-10 run.
+- **Status:** accepted on 2026-11-28. This is the **go** of the go / no-go. Extended the same day,
+  once a flow bound to a real receipt had run.
+- **Evidence:** [`docs/proofs.md`](../proofs.md). Its first section is written by
+  `scripts/prove-covenant.mjs`, its second by `scripts/run-tn10-flow.mjs`, each from a real
+  testnet-10 run.
 
 ## Context
 
@@ -48,16 +50,38 @@ financier key:
 - A script using the KIP-10 opcodes `OpTxOutputSpk`, `OpTxOutputAmount` and `OpTxOutputCount` is
   relayed and mined in a version 0 transaction.
 
+### With a real receipt, and the refund branch
+
+The second run used receipts built by the application's workflow and went through `KaspaLedger`
+(second section of `docs/proofs.md`, same node version). The receipts are published in
+`docs/proofs/`.
+
+| Step                                                            | Answer                                                                                            |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Advance of 9 KAS locked at the address derived from the receipt | lock `46ddaf0e71102e73c349876a9b10eac0b659e937e7eb0779c4f6a9fcf8e8a7c3`                           |
+| The same receipt with one character changed                     | refused by the ledger before any submission: `RECEIPT_MISMATCH`                                   |
+| The advance, to the financier's own address                     | refused by the node: `failed to verify the signature script: script ran, but verification failed` |
+| The advance, to the supplier                                    | accepted: `cf02dcf7bbb6329965e4b183fdf84e007b2d95268bed33d7cf61cff058741fb5`                      |
+| A second escrow of 10.8 KAS, refund asked before its deadline   | refused by the node: `transaction input #0 is not finalized`                                      |
+| The same refund once the chain was past the deadline            | accepted: `003e8d432ae950b563f9bbf5bdac08bf1874bcb3f4111d23719073d7e6e89ade`                      |
+
+- The accepted advance carries `AIA1` + the receipt hash and spends from the escrow address. Both
+  were recomputed from the published receipt, the financier's address and the deadline.
+- The accepted refund has one output, the whole advance, to the financier, and no payload. Its
+  lock is `f799a20a624000605f109c85cf2380b7bc7c7d1b2f493977805911a2f846371d`.
+
 ## What is not proven
 
-- **The other clauses of the script were not attacked on chain.** A spend without the financier's
-  signature, a spend with a second output and a refund before the deadline were not submitted. They
-  are in the script and its bytes are unit-tested; no node has refused them for us yet.
-- **The refund branch never ran on chain.** Neither its refusal before the deadline nor its
-  acceptance after it.
+- **Two clauses of the script were not attacked on chain.** A spend without the financier's
+  signature and a spend with a second output were not submitted. They are in the script and its
+  bytes are unit-tested; no node has refused them for us yet.
+- **The early refund was refused on its lock time, not by the script.** The node holds back a
+  transaction whose lock time the chain has not passed, so `OpCheckLockTimeVerify` never ran on a
+  refund that lied about its lock time: that spend was not submitted.
 - **The script does not read a receipt.** It commits to 32 bytes. That these bytes are the
-  commitment of a valid receipt is checked by the application. The proof used a stand-in
-  commitment (the SHA-256 of a dated text), not a receipt.
+  commitment of a valid receipt is checked by the application: a forged receipt is stopped by the
+  ledger, which cannot rebuild the address, not by the node. The receipts of the second run were
+  decided by the frozen seed of the demo, not by a model.
 - **The payload is not bound by the script.** A compliant spend with another payload would be
   accepted. The network enforces the destination, the amount and the address derived from the
   commitment; the anchor in the payload is our convention.
@@ -82,4 +106,6 @@ financier key:
 - The advance needs the financier's signature. A supplier cannot claim it alone; if the financier
   never signs, the funds wait for the deadline.
 - The README, the UI and the pitch may say: destination and amount are enforced by the testnet-10
-  node, with the txids above. They may not say more than the previous section allows.
+  node, on an escrow whose address is derived from a real decision receipt, and funds never
+  advanced go back to the financier only after the deadline, with the txids above. They may not
+  say more than the previous section allows.

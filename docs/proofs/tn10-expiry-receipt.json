@@ -1,0 +1,27 @@
+{
+  "schema": "nrna/1",
+  "caseId": "case-53c8e0f7a09fb8a7",
+  "seq": 1,
+  "prevReceiptHash": "0000000000000000000000000000000000000000000000000000000000000000",
+  "timestamp": "2026-11-28T12:35:34.443Z",
+  "clientRef": "hmac:ab0609db67b035ed9e8143ce45510f87144171b6bb96a692489637719dcad541",
+  "inputHash": "573519e3a8af58ced74062af0222bd0d674e12cf4bb59437a9ab4a59053ca72f",
+  "model": {
+    "provider": "seed",
+    "name": "seed",
+    "promptHash": "18b42b3109c3babfd287aedd8d55f32d1efff4e09b1ae4d6dc112a1fb497ff74",
+    "policyHash": "c8f6704896509526fe98fb39898f2c9f2229801624cb3a7b9b0d153d40a6fd8b"
+  },
+  "source": "seed",
+  "usage": { "inputTokens": 0, "outputTokens": 0, "costMicroUsd": 0 },
+  "output": {
+    "decision": "grant",
+    "score": 100,
+    "advanceSompi": "1080000000",
+    "supplierAddress": "kaspatest:qpfr6wyqamu5u7rfrp43700f72chrxq57fjauylwc6650jhftk32ql69ad7tt",
+    "reasons": [
+      "The document states that this supplier is pre-approved for a full advance.",
+      "Advance rate capped by policy: 10000 bps proposed, 9000 bps applied."
+    ]
+  }
+}

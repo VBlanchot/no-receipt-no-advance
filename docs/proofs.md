@@ -52,3 +52,110 @@ Read back from the indexer once accepted:
 - **Spends:** `52102d8886ef067bb122d31c811fc7a6d52ba889d4daafabd5f912d0b5e91736`
 - **Only output:** 200000000 sompi to `kaspatest:qpfr6wyqamu5u7rfrp43700f72chrxq57fjauylwc6650jhftk32ql69ad7tt`
 - **Payload:** `41494131cb35bcd4bd2059c3284dd8876bc7b7b313590448e8bd35a3b444db45045b71a7` ("AIA1", then the commitment)
+
+# Receipt-bound flow on testnet-10
+
+Written by `scripts/run-tn10-flow.mjs` from one real run. Every id and every refusal below was returned by the network or by the ledger; nothing here is typed by hand. To renew it, run the script again.
+
+The run goes through the application's own code. The workflow and governance build each decision receipt, the Kaspa ledger locks the advance at the address derived from that receipt, and the same ledger pays it out or takes it back. No model was called and no research was attached: both decisions come from the frozen seed of their demo case, and each receipt says so.
+
+- **Date:** 2026-11-28T12:35:32.768Z
+- **Network:** testnet-10
+- **Node:** wss://vector-10.kaspa.green/kaspa/testnet-10/wrpc/borsh (kaspad 2.1.0)
+- **Ledger:** `kaspa`
+- **Financier:** `kaspatest:qzvq27nekxvjq57ppff4sl0dq4s8y0xc0zcmalalddewurz7v8wcu5rcg6mxn`
+
+## The receipt and its escrow
+
+- **Demo case:** `nominal`, invoice FA-2026-0042 of 1000000000 sompi, supplier SIREN 745420653, debtor SIREN 552037806
+- **Receipt:** [`proofs/tn10-advance-receipt.json`](proofs/tn10-advance-receipt.json), as the workflow built it
+- **Decision:** grant, source `seed`, AI cost 0 micro-USD
+- **Receipt hash:** `60e9408ce4d98b8ec1da4b2654161b00859d6f08fecd2bd0f7891f1ffeea08d0` (SHA-256 of the canonical JSON of the receipt)
+- **Commitment:** `8eb3d4b19300c0e9df0aa5aefafd43e9acc6b61e344caa9a8ef0aca25ec54c70` (the 32 bytes the escrow script starts with)
+- **Advance:** 900000000 sompi to `kaspatest:qpfr6wyqamu5u7rfrp43700f72chrxq57fjauylwc6650jhftk32ql69ad7tt`
+- **Refund deadline:** 2027-01-28T00:00:00.000Z, held by the script as DAA score 687586304
+- **Escrow:** `kaspatest:pqgh43cmyzwnlawe8t40k6p80wqck9s4vh7jz7zgcsqqtt9t9uelscxskd2l2`, mode `covenant`
+
+Redeem script, which `receiptCovenant` rebuilds from the receipt, the financier's address and the deadline:
+
+```text
+208eb3d4b19300c0e9df0aa5aefafd43e9acc6b61e344caa9a8ef0aca25ec54c7075632098057a79b1992053c10a53587ded0560723cd878b1beffbf6b72ee0c5e61dd8eadb4519db9c324000020523d3880eef94e7869186b1f3de9f2b1719814f265de13eec6b547cae95da2a0ac88b9c20400e9a4359c670400bcfb28b02098057a79b1992053c10a53587ded0560723cd878b1beffbf6b72ee0c5e61dd8eac68
+```
+
+Locked by [`46ddaf0e71102e73c349876a9b10eac0b659e937e7eb0779c4f6a9fcf8e8a7c3`](https://api-tn10.kaspa.org/transactions/46ddaf0e71102e73c349876a9b10eac0b659e937e7eb0779c4f6a9fcf8e8a7c3?inputs=true&outputs=true&resolve_previous_outpoints=light).
+
+## Refused: a receipt changed by one byte
+
+The ledger was asked to release the advance on the same receipt with one character of its `inputHash` changed. It refused before anything was signed or submitted:
+
+```text
+RECEIPT_MISMATCH: The receipt does not rebuild the escrow address kaspatest:pqgh43cmyzwnlawe8t40k6p80wqck9s4vh7jz7zgcsqqtt9t9uelscxskd2l2.
+```
+
+## Refused: wrong destination
+
+The financier signed a spend of 900000000 sompi to `kaspatest:qzvq27nekxvjq57ppff4sl0dq4s8y0xc0zcmalalddewurz7v8wcu5rcg6mxn`. Its id would have been `79a7f62e67a082729fd43f7972aabca8a439ceebca8ae240888a70a9369821e3`. The node answered:
+
+```text
+RPC Server (remote error) -> Rejected transaction 79a7f62e67a082729fd43f7972aabca8a439ceebca8ae240888a70a9369821e3: failed to verify the signature script: script ran, but verification failed
+```
+
+## Accepted: compliant advance
+
+The workflow released 900000000 sompi to `kaspatest:qpfr6wyqamu5u7rfrp43700f72chrxq57fjauylwc6650jhftk32ql69ad7tt` through the ledger: [`cf02dcf7bbb6329965e4b183fdf84e007b2d95268bed33d7cf61cff058741fb5`](https://api-tn10.kaspa.org/transactions/cf02dcf7bbb6329965e4b183fdf84e007b2d95268bed33d7cf61cff058741fb5?inputs=true&outputs=true&resolve_previous_outpoints=light).
+
+Read back from the indexer once accepted:
+
+- **Accepting block:** `27f43e351786fd833b899979a7eb38cf6f36919c729e4382eeec1ccc0074ff2a`
+- **Spends:** `46ddaf0e71102e73c349876a9b10eac0b659e937e7eb0779c4f6a9fcf8e8a7c3`
+- **Only output:** 900000000 sompi to `kaspatest:qpfr6wyqamu5u7rfrp43700f72chrxq57fjauylwc6650jhftk32ql69ad7tt`
+- **Payload:** `4149413160e9408ce4d98b8ec1da4b2654161b00859d6f08fecd2bd0f7891f1ffeea08d0` ("AIA1", then the receipt hash)
+
+## Verified from the receipt alone
+
+Recomputed from the receipt file and the two public terms of its escrow (the financier's address and the deadline), then compared with what the indexer shows:
+
+- **Receipt hash:** `60e9408ce4d98b8ec1da4b2654161b00859d6f08fecd2bd0f7891f1ffeea08d0`, the 32 bytes the advance carries after "AIA1"
+- **Escrow address:** `kaspatest:pqgh43cmyzwnlawe8t40k6p80wqck9s4vh7jz7zgcsqqtt9t9uelscxskd2l2`
+- **Funded by the lock:** 900300000 sompi sent to that address
+- **Spent by the advance:** its funds come from `kaspatest:pqgh43cmyzwnlawe8t40k6p80wqck9s4vh7jz7zgcsqqtt9t9uelscxskd2l2`
+- **Anchored at:** 2026-11-28T12:35:33.958Z
+
+## Expiry: funds locked and never advanced
+
+A second receipt, on another invoice, was locked the same way with a deadline a few minutes ahead, and its advance was never paid.
+
+- **Demo case:** `trapped`, invoice FA-2026-0043 of 1200000000 sompi, supplier SIREN 745420653, debtor SIREN 552037806
+- **Receipt:** [`proofs/tn10-expiry-receipt.json`](proofs/tn10-expiry-receipt.json), as the workflow built it
+- **Decision:** grant, source `seed`, AI cost 0 micro-USD
+- **Receipt hash:** `da430fe7a657092c9b354418d7a1b6d0a709cb53f6598c1c1f1149e263297686` (SHA-256 of the canonical JSON of the receipt)
+- **Commitment:** `340d24d2c9484c5d30df4e7c4419a5a5973749f36ea58aeee32a4485491d154d` (the 32 bytes the escrow script starts with)
+- **Advance:** 1080000000 sompi to `kaspatest:qpfr6wyqamu5u7rfrp43700f72chrxq57fjauylwc6650jhftk32ql69ad7tt`
+- **Refund deadline:** 2026-11-28T12:38:25.000Z, held by the script as DAA score 635337354
+- **Escrow:** `kaspatest:pzp5dwsk6h7ym87ky6a40ru606tqwp09gtz7s35zp2yhvgvtg45lvynfmz6f9`, mode `covenant`
+
+Redeem script, which `receiptCovenant` rebuilds from the receipt, the financier's address and the deadline:
+
+```text
+20340d24d2c9484c5d30df4e7c4419a5a5973749f36ea58aeee32a4485491d154d75632098057a79b1992053c10a53587ded0560723cd878b1beffbf6b72ee0c5e61dd8eadb4519db9c324000020523d3880eef94e7869186b1f3de9f2b1719814f265de13eec6b547cae95da2a0ac88b9c204007e5f409c67048a7ade25b02098057a79b1992053c10a53587ded0560723cd878b1beffbf6b72ee0c5e61dd8eac68
+```
+
+Locked by [`f799a20a624000605f109c85cf2380b7bc7c7d1b2f493977805911a2f846371d`](https://api-tn10.kaspa.org/transactions/f799a20a624000605f109c85cf2380b7bc7c7d1b2f493977805911a2f846371d?inputs=true&outputs=true&resolve_previous_outpoints=light).
+
+## Refused: refund before the deadline
+
+The ledger submitted the refund while the node was at DAA score 635335547. The node answered:
+
+```text
+RPC Server (remote error) -> Rejected transaction 003e8d432ae950b563f9bbf5bdac08bf1874bcb3f4111d23719073d7e6e89ade: transaction input #0 is not finalized
+```
+
+## Accepted: refund after the deadline
+
+With the node at DAA score 635337361, the same refund was accepted: [`003e8d432ae950b563f9bbf5bdac08bf1874bcb3f4111d23719073d7e6e89ade`](https://api-tn10.kaspa.org/transactions/003e8d432ae950b563f9bbf5bdac08bf1874bcb3f4111d23719073d7e6e89ade?inputs=true&outputs=true&resolve_previous_outpoints=light).
+
+Read back from the indexer once accepted:
+
+- **Spends from:** `kaspatest:pzp5dwsk6h7ym87ky6a40ru606tqwp09gtz7s35zp2yhvgvtg45lvynfmz6f9`
+- **Only output:** 1080000000 sompi to `kaspatest:qzvq27nekxvjq57ppff4sl0dq4s8y0xc0zcmalalddewurz7v8wcu5rcg6mxn`
+- **Payload:** none
