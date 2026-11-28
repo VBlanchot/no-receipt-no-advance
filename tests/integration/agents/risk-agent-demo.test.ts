@@ -6,9 +6,7 @@ import { ProviderError } from "@/agents/providers/provider";
 import { assessRisk } from "@/agents/risk-agent";
 import { Invoice } from "@/domain/entities";
 
-import { debtorResearch, supplierResearch } from "../../fixtures/research";
-
-const research = { supplier: supplierResearch, debtor: debtorResearch };
+import { caseResearch as research } from "../../fixtures/research";
 
 /** The risk agent as the app wires it: a demo case in, the seeds of the demo behind it. */
 function assessDemo(key: string, provider: Parameters<typeof assessRisk>[1]["provider"]) {

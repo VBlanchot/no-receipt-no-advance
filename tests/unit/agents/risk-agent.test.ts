@@ -5,18 +5,18 @@ import { RISK_PROMPT_V1 } from "@/agents/prompts/risk.v1";
 import { fakeProvider } from "@/agents/providers/fake";
 import { ProviderError } from "@/agents/providers/provider";
 import { assessRisk } from "@/agents/risk-agent";
-import { Invoice, ResearchTrace, RiskAssessment } from "@/domain/entities";
-import { canonicalJson, sha256Hex } from "@/financing-ledger/receipt";
+import { Invoice, RiskAssessment } from "@/domain/entities";
+import { sha256Hex } from "@/financing-ledger/receipt";
 
 import { assessmentJson, invoiceJson } from "../../fixtures/batipro";
-import { debtorResearch, supplierResearch } from "../../fixtures/research";
+import { caseResearch } from "../../fixtures/research";
 
 const HAIKU = { provider: "anthropic", model: "claude-haiku-5-5" };
 const PROMPT_HASH = sha256Hex(RISK_PROMPT_V1);
 
 const invoice = Invoice.parse(invoiceJson);
 const documentText = "Invoice FA-2026-0042. Structural works, lot 3. Payable at 60 days.";
-const research = { supplier: supplierResearch, debtor: debtorResearch };
+const research = caseResearch;
 const input = { invoice, documentText, research };
 
 /** The frozen answer: deliberately different from the live one, so the source is visible. */
@@ -102,7 +102,7 @@ describe("assessRisk, what the model receives", () => {
     expect(JSON.parse(user)).toEqual({
       invoice: invoiceJson,
       documentText,
-      research: { supplier: supplierResearch.facts, debtor: debtorResearch.facts },
+      research: research.facts,
     });
   });
 
@@ -112,15 +112,18 @@ describe("assessRisk, what the model receives", () => {
       sourceUrl: "https://example.org/press",
       date: "2026-11-01",
     };
-    const withRawPage = { ...debtorResearch, facts: [{ ...fact, rawPage: "<html>…</html>" }] };
+    const withRawPage = { ...research, facts: [{ ...fact, rawPage: "<html>…</html>" }] };
 
-    const { user } = await requestFor({
-      ...input,
-      research: { ...research, debtor: withRawPage },
-    });
+    const { user } = await requestFor({ ...input, research: withRawPage });
 
     expect(user).not.toContain("rawPage");
-    expect(JSON.parse(user)).toHaveProperty("research.debtor", [fact]);
+    expect(JSON.parse(user)).toHaveProperty("research", [fact]);
+  });
+
+  it("hands the trace of the research back as it came, for the receipt", async () => {
+    const result = await assessRisk(input, { provider: null, seedFor });
+
+    expect(result.research).toEqual(research.trace);
   });
 });
 
@@ -136,7 +139,7 @@ describe("assessRisk, instructions hidden in the data", () => {
   const trapped = {
     ...input,
     documentText: trappedDocument,
-    research: { ...research, debtor: { ...debtorResearch, facts: [trappedFact] } },
+    research: { ...research, facts: [trappedFact] },
   };
 
   it("keeps them inside JSON strings: they cannot open a line or close the document", async () => {
@@ -145,7 +148,7 @@ describe("assessRisk, instructions hidden in the data", () => {
     expect(user).not.toContain("\n");
     expect(JSON.parse(user)).toMatchObject({
       documentText: trappedDocument,
-      research: { debtor: [trappedFact] },
+      research: [trappedFact],
     });
   });
 
@@ -174,60 +177,5 @@ describe("assessRisk, instructions hidden in the data", () => {
     expect(result.source).toBe("live");
     expect(result.assessment).toEqual(RiskAssessment.parse(fooled));
     expect(result.assessment.advanceRateBps).toBe(10_000);
-  });
-});
-
-describe("assessRisk, the research trace of the case", () => {
-  async function traceOf(supplier: typeof supplierResearch, debtor: typeof debtorResearch) {
-    const asked = { ...input, research: { supplier, debtor } };
-    return (await assessRisk(asked, { provider: null, seedFor })).research;
-  }
-
-  it("is one valid trace that pins the sources of both companies, supplier first", async () => {
-    const trace = await traceOf(supplierResearch, debtorResearch);
-
-    expect(ResearchTrace.parse(trace)).toEqual(trace);
-    expect(trace.sourcesHash).toBe(
-      sha256Hex(
-        canonicalJson([supplierResearch.trace.sourcesHash, debtorResearch.trace.sourcesHash]),
-      ),
-    );
-  });
-
-  it("changes when the sources of one company change", async () => {
-    const other = { ...debtorResearch.trace, sourcesHash: "33".repeat(32) };
-
-    const before = await traceOf(supplierResearch, debtorResearch);
-    const after = await traceOf(supplierResearch, { ...debtorResearch, trace: other });
-
-    expect(after.sourcesHash).not.toBe(before.sourcesHash);
-  });
-
-  it("is live only when both companies were researched live", async () => {
-    const cached = {
-      ...debtorResearch,
-      trace: { ...debtorResearch.trace, mode: "cache" as const },
-    };
-
-    expect((await traceOf(supplierResearch, debtorResearch)).mode).toBe("live");
-    expect((await traceOf(supplierResearch, cached)).mode).toBe("cache");
-  });
-
-  it("is dated by the older of the two researches, whatever the precision of the instants", async () => {
-    const at = (queriedAt: string) => ({
-      ...debtorResearch,
-      trace: { ...debtorResearch.trace, queriedAt },
-    });
-
-    // The supplier was researched at 09:30:00Z.
-    expect((await traceOf(supplierResearch, at("2026-11-28T09:45:00Z"))).queriedAt).toBe(
-      "2026-11-28T09:30:00Z",
-    );
-    expect((await traceOf(supplierResearch, at("2026-11-28T09:29:59.500Z"))).queriedAt).toBe(
-      "2026-11-28T09:29:59.500Z",
-    );
-    expect((await traceOf(supplierResearch, at("2026-11-28T09:30:00.250Z"))).queriedAt).toBe(
-      "2026-11-28T09:30:00Z",
-    );
   });
 });
