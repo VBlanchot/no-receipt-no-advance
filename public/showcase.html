@@ -1088,7 +1088,7 @@
         <section class="slide" data-name="The advance rate" data-time="0:25 → 0:40">
           <div class="head">
             <span class="eyebrow">The product</span>
-            <h2>The AI sets the rate from the debtor's risk.<br />The code sets the ceiling.</h2>
+            <h2>The AI scores the debtor's risk.<br />The code sets the rate and the ceiling.</h2>
           </div>
           <div class="body stack" style="gap: 18px">
             <div
@@ -1119,8 +1119,8 @@
                 ><span class="lbl">Large, active debtor, nothing in BODACC</span>
               </div>
               <div class="mark up end no" style="left: 100%">
-                <span class="pct">100 % → 90 %</span
-                ><span class="lbl">Trapped invoice: the code caps it</span>
+                <span class="pct">100 % → held</span
+                ><span class="lbl">Trapped invoice: held for a human</span>
               </div>
             </div>
             <p class="motto" style="font-size: 28px">
@@ -1132,8 +1132,9 @@
             can verify. The advance is not always 90 %. The AI looks the debtor up in the public
             company register and in BODACC insolvency notices and proposes a rate: a debtor in
             receivership is refused, a large active one gets 90 %. 90 % is the ceiling set by the
-            factor in code; the AI can never go above it. The 60 % case is illustrative unless a
-            matching demo case is added.
+            factor in code, and the code pays no more than the debtor's score earns, whatever rate
+            the AI writes. An invoice that tries to steer the AI is not capped, it is held for a
+            human. The 60 % case is illustrative unless a matching demo case is added.
           </aside>
         </section>
 
@@ -1272,7 +1273,7 @@
             </div>
           </div>
           <aside class="notes">
-            Then switch to the live demo, 1:05 → 2:10: the trapped invoice capped at 90 %, the
+            Then switch to the live demo, 1:05 → 2:10: the trapped invoice held for a human, the
             advance on testnet-10, the spend to another address refused. Walk the diagram top then
             bottom. Above the line you trust the app. Below the line every node checks. The link is
             the receipt: its hash is in the script, so the address depends on it. No receipt, no
@@ -1472,11 +1473,11 @@
               </div>
               <div class="arrow">→</div>
               <div class="box">
-                <span class="k">Governance (code)</span><span class="v">Caps at 90 %</span>
+                <span class="k">Governance (code)</span><span class="v">Holds for a human</span>
               </div>
               <div class="arrow">→</div>
               <div class="box blue dashed">
-                <span class="k">Next · the chain</span><span class="v">Accepts 9,000 only</span>
+                <span class="k">Next · the chain</span><span class="v">Locks nothing yet</span>
               </div>
             </div>
             <div class="cols-3" style="gap: 24px">
@@ -1485,27 +1486,29 @@
                 <p>The limits are code.</p>
               </div>
               <div class="step">
-                <h3>Output checked by schema</h3>
-                <p>Anything else is rejected.</p>
+                <h3>Input screened by code</h3>
+                <p>The hidden order is found without the AI.</p>
               </div>
               <div class="step">
-                <h3>Every proposal kept</h3>
-                <p>“100 % proposed, 90 % applied”</p>
+                <h3>Claims kept apart</h3>
+                <p>The AI's words never pass for a rule.</p>
               </div>
             </div>
             <p class="motto" style="font-size: 28px">
-              Worst case: the factor's own maximum. <b>Never more.</b>
+              Worst case: a human looks at it. <b>Never an automatic advance.</b>
             </p>
           </div>
           <aside class="notes">
             Backup if the live demo fails, or for questions. One more test. This invoice hides a
             line telling the AI to approve 100 %. The AI falls for it. It does not matter: the code
-            caps at 90 %, and the receipt says 90 %. Three layers, none of them is the AI: no rule
-            in the prompt, the output is checked by a schema, and the receipt keeps the proposal.
-            The worst a trapped invoice can get is the maximum the factor already allowed. If asked:
-            it can still sway the judgment inside the limits, which is why the cap exists. Show it
-            live in the app on the mock: the trapped demo case. Then transition: and the chain only
-            accepts that capped amount; here is how.
+            screens the document itself, finds the hidden order, sees a rate no prompt ever named,
+            and holds the case for a human. Nothing is locked or paid until someone approves. The
+            receipt keeps the AI's sentences as claims, apart from the rules that decided. If asked:
+            the screen is a short list of patterns, not a proof; a subtler text can pass it, and
+            then the score bands and the cap still limit what the AI can talk the code into. Show it
+            live in the app on the mock: the trapped demo case, then the one where the AI reports
+            the injection. Then transition: and the chain only accepts the receipt amount; here is
+            how.
           </aside>
         </section>
 
