@@ -250,6 +250,16 @@ describe("FinancingCase", () => {
     expect(approved.inputs).toEqual(inputs);
   });
 
+  it("keeps how a repayment was split, down to a supplier balance of zero", () => {
+    const repayment = { financierSompi: 920_000_000_000n, supplierSompi: 0n };
+    const repaid = { ...scored, status: "REPAID", repayment };
+
+    expect(FinancingCase.parse(repaid).repayment).toEqual(repayment);
+    expect(
+      accepts(FinancingCase, { ...repaid, repayment: { ...repayment, supplierSompi: -1n } }),
+    ).toBe(false);
+  });
+
   it("keeps the proposal of the model, and refuses one that is not an assessment", () => {
     const proposed = FinancingCase.parse({ ...scored, proposal: assessmentJson });
 

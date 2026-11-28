@@ -315,6 +315,9 @@ describe("FinancingWorkflow.repay", () => {
     expect(calls.at(-1)).toBe("repay 920000000000 + 80000000000");
     expect(repaid.status).toBe("REPAID");
     expect(repaid.txids).toEqual({ advance: TXIDS.release, repayment: TXIDS.repay });
+    // Kept with the case: the transaction alone need not say who received what.
+    const { financierSompi, supplierSompi } = workflow.getCase(id).repayment ?? {};
+    expect([financierSompi, supplierSompi]).toEqual([920_000_000_000n, 80_000_000_000n]);
   });
 
   it("refuses a payment that does not cover the financier, and pays nothing", async () => {

@@ -24,6 +24,7 @@ describe("POST /api/cases/[id]/repay", () => {
     expect(body.status).toBe("REPAID");
     expect(body.txids.repayment).toMatch(/^[0-9a-f]{64}$/);
     expect(body.txids.repayment).not.toBe(body.txids.advance);
+    expect(body.repayment).toEqual({ financierSompi: "920000000", supplierSompi: "80000000" });
   });
 
   it.each([

@@ -107,6 +107,18 @@ describe("caseView", () => {
     expect(view.txids.advance).toMatch(/^[0-9a-f]{64}$/);
   });
 
+  it("shows how the repayment was split, and nothing before the debtor paid", async () => {
+    const { workflow, context } = world();
+    const { id } = await workflow.submit(nominal, DOCUMENT_TEXT);
+    const advanced = await workflow.advance(id);
+
+    expect(caseView(advanced, context).repayment).toBeNull();
+    expect(caseView(await workflow.repay(id, nominal.amount), context).repayment).toEqual({
+      financierSompi: 920_000_000n,
+      supplierSompi: 80_000_000n,
+    });
+  });
+
   it("gives away neither the salt nor the document hash of the hashed inputs", async () => {
     const { workflow, context } = world();
     const decided = await workflow.submit(nominal, DOCUMENT_TEXT);

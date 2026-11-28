@@ -161,7 +161,12 @@ export class FinancingWorkflow {
         this.deps.policy,
       );
       const { txid } = await this.deps.ledger.repay(escrow, split);
-      return { ...advanced, status: "REPAID", txids: { ...advanced.txids, repayment: txid } };
+      return {
+        ...advanced,
+        status: "REPAID",
+        repayment: split,
+        txids: { ...advanced.txids, repayment: txid },
+      };
     });
   }
 

@@ -27,6 +27,7 @@ export interface CaseBody {
   readonly receipts: { readonly hash: string; readonly receipt: DecisionReceipt }[];
   readonly escrow: { readonly address: string; readonly lockTxid: string } | null;
   readonly txids: { readonly advance?: string; readonly repayment?: string };
+  readonly repayment: { readonly financierSompi: string; readonly supplierSompi: string } | null;
 }
 
 /** The single error format of the API. */

@@ -52,6 +52,7 @@ export function caseView(decided: DecidedCase, { ledger, policy }: CaseContext) 
     /** Oldest first: the last one is the decision in force. */
     receipts: chain.map((receipt) => ({ hash: receiptHash(receipt), receipt })),
     escrow: decided.escrow ?? null,
+    repayment: decided.repayment ?? null,
     txids: decided.txids,
   };
 }

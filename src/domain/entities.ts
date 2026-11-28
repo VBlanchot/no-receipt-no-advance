@@ -144,6 +144,12 @@ export const FinancingCase = z.object({
    */
   proposal: RiskAssessment.optional(),
   escrow: Escrow.optional(),
+  /**
+   * How governance split what the debtor paid. The repayment transaction need not show it (on
+   * Kaspa only the supplier's balance moves), so a repaid case keeps it to say who received what.
+   * The supplier's balance is zero when the debtor paid exactly what the financier was owed.
+   */
+  repayment: z.object({ financierSompi: Sompi, supplierSompi: z.bigint().min(0n) }).optional(),
   txids: z.object({
     advance: Hash32.optional(),
     repayment: Hash32.optional(),
