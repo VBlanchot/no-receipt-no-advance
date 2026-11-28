@@ -2,15 +2,15 @@
 // A list of reasons and not a boolean, because a no-go has to be explained to the whole team.
 
 /**
- * @typedef {object} Attempt one spend of the escrow handed to the node
+ * @typedef {object} Outcome one spend of a covenant handed to the node, and its answer
  * @property {string} label
- * @property {string} toAddress
- * @property {bigint} amountSompi
- * @property {boolean} compliant whether it pays exactly the advance to the supplier
+ * @property {boolean} compliant whether it pays what the covenant allows, and only that
  * @property {string} txid
  * @property {boolean} accepted
  * @property {string | undefined} [error] the node's answer, word for word, when it refused
  */
+
+/** @typedef {Outcome & { toAddress: string, amountSompi: bigint }} Attempt a spend of the advance */
 
 /**
  * @typedef {object} IndexedTransaction what the REST indexer returns for a transaction
