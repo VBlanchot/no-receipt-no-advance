@@ -23,10 +23,10 @@ import { transactionUrl } from "./chain.mjs";
  */
 
 /** @param {string} text */
-const block = (text) => ["```text", text, "```"].join("\n");
+export const block = (text) => ["```text", text, "```"].join("\n");
 
 /** @param {string} txid */
-const link = (txid) => `[\`${txid}\`](${transactionUrl(txid)})`;
+export const link = (txid) => `[\`${txid}\`](${transactionUrl(txid)})`;
 
 /** @param {Proof} proof */
 function terms(proof) {
@@ -55,7 +55,7 @@ function escrow(proof) {
 }
 
 /** @param {import("./verdict.mjs").Attempt} attempt */
-function refused(attempt) {
+export function refused(attempt) {
   return [
     `## Refused: ${attempt.label}`,
     `The financier signed a spend of ${attempt.amountSompi} sompi to \`${attempt.toAddress}\`. Its id would have been \`${attempt.txid}\`. The node answered:`,
@@ -64,21 +64,32 @@ function refused(attempt) {
 }
 
 /**
+ * An accepted advance as the indexer shows it. What the 32 bytes after "AIA1" are is the
+ * caller's to say: a stand-in commitment in the covenant proof, a receipt hash in a real flow.
+ *
+ * @param {import("./verdict.mjs").IndexedTransaction} indexed
+ * @param {string} anchored
+ */
+export function readBack(indexed, anchored) {
+  const [output] = indexed.outputs;
+  return [
+    `- **Accepting block:** \`${indexed.accepting_block_hash}\``,
+    `- **Spends:** \`${indexed.inputs[0]?.previous_outpoint_hash}\``,
+    `- **Only output:** ${output?.amount} sompi to \`${output?.script_public_key_address}\``,
+    `- **Payload:** \`${indexed.payload}\` ("AIA1", then ${anchored})`,
+  ].join("\n");
+}
+
+/**
  * @param {import("./verdict.mjs").Attempt} attempt
  * @param {Proof} proof
  */
 function accepted(attempt, proof) {
-  const [output] = proof.indexed.outputs;
   return [
     `## Accepted: ${attempt.label}`,
     `The financier signed a spend of ${attempt.amountSompi} sompi to \`${attempt.toAddress}\`: ${link(attempt.txid)}.`,
     "Read back from the indexer once accepted:",
-    [
-      `- **Accepting block:** \`${proof.indexed.accepting_block_hash}\``,
-      `- **Spends:** \`${proof.indexed.inputs[0]?.previous_outpoint_hash}\``,
-      `- **Only output:** ${output?.amount} sompi to \`${output?.script_public_key_address}\``,
-      `- **Payload:** \`${proof.indexed.payload}\` ("AIA1", then the commitment)`,
-    ].join("\n"),
+    readBack(proof.indexed, "the commitment"),
   ].join("\n\n");
 }
 
