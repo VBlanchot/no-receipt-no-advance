@@ -83,6 +83,13 @@ describe("RiskAssessment", () => {
     expect(accepts(RiskAssessment, { ...assessmentJson, advanceRateBps })).toBe(false),
   );
 
+  it.each([
+    ["eleven reasons", Array.from({ length: 11 }, () => "A reason.")],
+    ["a reason of 401 characters", ["x".repeat(401)]],
+  ])("refuses %s: an answer padded with text is not carried to a receipt", (_label, reasons) =>
+    expect(accepts(RiskAssessment, { ...assessmentJson, reasons })).toBe(false),
+  );
+
   it("refuses a decision outside grant and refuse", () => {
     expect(accepts(RiskAssessment, { ...assessmentJson, decision: "approve" })).toBe(false);
   });
@@ -148,6 +155,19 @@ describe("DecisionReceipt", () => {
     ["another schema version", { schema: "nrna/3" }],
     ["the reasons of nrna/1 under nrna/2", { output: receiptV1Json.output }],
     ["the reasons of nrna/2 under nrna/1", { schema: "nrna/1" }],
+    [
+      "more than ten model reasons",
+      {
+        output: {
+          ...receiptJson.output,
+          modelReasons: Array.from({ length: 11 }, () => "A reason."),
+        },
+      },
+    ],
+    [
+      "a model reason over 400 characters",
+      { output: { ...receiptJson.output, modelReasons: ["x".repeat(401)] } },
+    ],
     [
       "a receipt with no governance reason",
       { output: { ...receiptJson.output, governanceReasons: [] } },

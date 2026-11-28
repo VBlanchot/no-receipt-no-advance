@@ -40,12 +40,18 @@ export const Invoice = z.object({
 });
 export type Invoice = z.infer<typeof Invoice>;
 
+/**
+ * The model's sentences, bounded: they go into an anchored receipt, so an answer padded with a
+ * page of injected text is refused as invalid output instead of being carried there.
+ */
+const ModelReasons = z.array(Text.max(400)).max(10);
+
 /** The model output, a proposal only: governance caps the rate and sets the advance (rule 1). */
 export const RiskAssessment = z.object({
   decision: Decision,
   score: Score,
   advanceRateBps: Bps,
-  reasons: z.array(Text),
+  reasons: ModelReasons,
   findings: z.array(
     z.object({
       fact: Text,
@@ -125,7 +131,7 @@ export const CurrentReceipt = z.strictObject({
   ...receiptHead,
   output: z.strictObject({
     ...decided,
-    modelReasons: z.array(Text),
+    modelReasons: ModelReasons,
     governanceReasons: z.array(Text).min(1),
   }),
 });
