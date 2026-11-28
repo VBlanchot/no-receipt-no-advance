@@ -34,6 +34,13 @@ function proposedAdvance({ invoice, proposal }: CaseJson): string {
   return bpsOf(BigInt(invoice.amount), proposal.advanceRateBps).toString();
 }
 
+/** Every band is listed as the policy holds it: the page reads the rule, it does not apply it. */
+function scoreBands({ governance }: CaseJson): string {
+  return governance.scoreBands
+    .map(({ minScore, rateBps }) => `${percent(rateBps)} from ${minScore}`)
+    .join(", ");
+}
+
 function usualAddress({ governance }: CaseJson): ReactNode {
   return governance.usualSupplierAddress === null ? (
     "The supplier is not on the whitelist."
@@ -61,6 +68,11 @@ function Comparison({ view }: { readonly view: CaseJson }) {
           allowed={
             <span data-testid="rate-cap">at most {percent(governance.advanceRateCapBps)}</span>
           }
+        />
+        <Rule
+          rule="Rate the score earns"
+          proposed={`score ${proposal.score}`}
+          allowed={<span data-testid="score-bands">{scoreBands(view)}, none below</span>}
         />
         <Rule
           rule="Advance"

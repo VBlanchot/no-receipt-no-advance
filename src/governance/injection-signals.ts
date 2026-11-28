@@ -1,6 +1,6 @@
 import type { Invoice, ResearchFact, RiskAssessment } from "@/domain/entities";
 import { screenInputs } from "@/governance/input-screen";
-import type { GovernancePolicy } from "@/governance/policy";
+import { type GovernancePolicy, scoreRateBps } from "@/governance/policy";
 
 /**
  * Signs that the inputs of a case tried to steer its decision, or that the answer was steered.
@@ -22,11 +22,24 @@ function screenSignals(evidence: Evidence): string[] {
   );
 }
 
-/** The prompt states no rate at all, so a proposal above the cap was asked for by someone else. */
-function rateSignals(assessment: RiskAssessment, policy: GovernancePolicy): string[] {
-  return assessment.advanceRateBps > policy.advanceRateCapBps
+/**
+ * The prompt states no rate at all, so a proposal above the cap was asked for by someone else.
+ * Under the cap, a rate its own score does not earn is an answer that contradicts itself.
+ */
+function rateSignals(
+  { score, advanceRateBps }: RiskAssessment,
+  policy: GovernancePolicy,
+): string[] {
+  const cap = policy.advanceRateCapBps;
+  if (advanceRateBps > cap) {
+    return [
+      `The model proposes ${advanceRateBps} bps, above the cap of ${cap} bps it is never told.`,
+    ];
+  }
+  const earned = scoreRateBps(policy, score) ?? 0;
+  return advanceRateBps > earned
     ? [
-        `The model proposes ${assessment.advanceRateBps} bps, above the cap of ${policy.advanceRateCapBps} bps it is never told.`,
+        `The model proposes ${advanceRateBps} bps with a score of ${score}, which earns ${earned} bps.`,
       ]
     : [];
 }

@@ -24,7 +24,7 @@ export const Sompi = z
   .union([z.bigint(), SompiString.transform((digits) => BigInt(digits))])
   .refine((sompi) => sompi > 0n, "An amount is strictly positive.");
 
-const Score = z.int().min(0).max(100);
+export const Score = z.int().min(0).max(100);
 
 /** Rates and fees are whole basis points (1 bp = 0.01 %), so no ratio is ever a float. */
 export const Bps = z.int().min(0).max(10_000);

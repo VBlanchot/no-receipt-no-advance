@@ -2,7 +2,7 @@ import type { Invoice, RiskAssessment } from "@/domain/entities";
 import type { CaseStatus, Decision } from "@/domain/enums";
 import { bpsOf } from "@/governance/bps";
 import { type Evidence, injectionSignals } from "@/governance/injection-signals";
-import type { GovernancePolicy } from "@/governance/policy";
+import { type GovernancePolicy, scoreRateBps } from "@/governance/policy";
 
 /** What governance decided: the only amount a receipt may carry, never the model's proposal. */
 export interface GovernedOutcome {
@@ -43,15 +43,16 @@ function refusalReasons(
   return reasons;
 }
 
+/** The rate the score earns caps the proposal, and so does the cap, which no band exceeds. */
 function capReasons(
   advanceSompi: bigint,
-  assessment: RiskAssessment,
-  policy: GovernancePolicy,
+  { advanceRateBps }: RiskAssessment,
+  { rateBps, policy }: { rateBps: number; policy: GovernancePolicy },
 ): string[] {
   const reasons: string[] = [];
-  if (assessment.advanceRateBps > policy.advanceRateCapBps) {
+  if (advanceRateBps > rateBps) {
     reasons.push(
-      `Advance rate capped by policy: ${assessment.advanceRateBps} bps proposed, ${policy.advanceRateCapBps} bps applied.`,
+      `Advance rate capped by policy: ${advanceRateBps} bps proposed, ${rateBps} bps applied.`,
     );
   }
   if (advanceSompi === policy.invoiceCapSompi) {
@@ -107,7 +108,14 @@ export function decideAdvance(
   if (refused.length > 0) {
     return refusal(assessment, refused);
   }
-  const advanceSompi = cappedAdvance(invoice.amount, assessment.advanceRateBps, policy);
+  const earned = scoreRateBps(policy, assessment.score);
+  if (earned === null) {
+    return refusal(assessment, [
+      `A score of ${assessment.score} is under every score band of the policy: no advance.`,
+    ]);
+  }
+  const rateBps = Math.min(assessment.advanceRateBps, earned);
+  const advanceSompi = cappedAdvance(invoice.amount, rateBps, policy);
   if (advanceSompi === 0n) {
     return refusal(assessment, ["The capped advance is zero."]);
   }
@@ -117,6 +125,10 @@ export function decideAdvance(
     decision: "grant",
     advanceSompi,
     status: approval.length > 0 ? "PENDING_APPROVAL" : "APPROVED",
-    reasons: [...assessment.reasons, ...capReasons(advanceSompi, assessment, policy), ...approval],
+    reasons: [
+      ...assessment.reasons,
+      ...capReasons(advanceSompi, assessment, { rateBps, policy }),
+      ...approval,
+    ],
   };
 }

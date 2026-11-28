@@ -123,7 +123,7 @@ describe("the financing service and the key of its references", () => {
 
 describe("the financing service with a model and live research", () => {
   it("researches both companies, asks the model, and writes the source and the cost in the receipt", async () => {
-    const answer = { ...nominal.seedAssessment, score: 77 };
+    const answer = { ...nominal.seedAssessment, score: 87 };
     const live = { ...WITH_MODEL, RESEARCH_LIVE: "true" };
     const routes = { ...RESEARCH_SOURCES, ...modelAnswering(answer) };
     const { wiring, requests } = wiringFor(live, routes);
@@ -139,7 +139,7 @@ describe("the financing service with a model and live research", () => {
       source: "live",
       model: { provider: "anthropic", name: "claude-haiku-5-5" },
       usage: BILLED,
-      output: { decision: "grant", score: 77, advanceSompi: ADVANCE },
+      output: { decision: "grant", score: 87, advanceSompi: ADVANCE },
     });
     expect(inputs.research.mode).toBe("live");
     expect(inputs.research.sourcesHash).not.toBe(sourcesHash([]));

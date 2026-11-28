@@ -68,7 +68,7 @@ describe("POST /api/cases: the nominal demo case", () => {
         usage: { inputTokens: 0, outputTokens: 0, costMicroUsd: 0 },
       },
       research: { engine: "vane", mode: "cache" },
-      governance: { version: 3, advanceRateCapBps: 9000, approvalThresholdSompi: "100000000000" },
+      governance: { version: 4, advanceRateCapBps: 9000, approvalThresholdSompi: "100000000000" },
       escrow: null,
       txids: {},
     });

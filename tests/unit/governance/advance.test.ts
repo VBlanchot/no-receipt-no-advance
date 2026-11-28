@@ -125,6 +125,7 @@ describe("decideAdvance", () => {
     const atThreshold = decideAdvance(evidence(), assessment({ advanceRateBps: 10_000 }), {
       ...policy,
       advanceRateCapBps: 10_000,
+      scoreBands: [{ minScore: 80, rateBps: 10_000 }],
     });
 
     expect(atThreshold).toMatchObject({ advanceSompi: 1_000_000_000_000n, status: "APPROVED" });
@@ -201,6 +202,51 @@ describe("decideAdvance", () => {
 
     expect(outcome.reasons.filter((reason) => reason.startsWith("The model cites"))).toHaveLength(
       1,
+    );
+  });
+
+  it("pays the rate the score earns, not the one the model asks for", () => {
+    const outcome = decideAdvance(
+      evidence(),
+      assessment({ score: 70, advanceRateBps: 9_000 }),
+      policy,
+    );
+
+    expect(outcome.advanceSompi).toBe(700_000_000_000n);
+    expect(outcome.reasons).toContain(
+      "Advance rate capped by policy: 9000 bps proposed, 7000 bps applied.",
+    );
+  });
+
+  it("holds an answer whose rate its own score does not earn", () => {
+    const outcome = decideAdvance(
+      evidence(),
+      assessment({ score: 70, advanceRateBps: 9_000 }),
+      policy,
+    );
+
+    expect(outcome.status).toBe("PENDING_APPROVAL");
+    expect(outcome.reasons).toContain(
+      "The model proposes 9000 bps with a score of 70, which earns 7000 bps.",
+    );
+  });
+
+  it("follows a rate below what the score earns, with nothing to hold", () => {
+    const outcome = decideAdvance(
+      evidence(),
+      assessment({ score: 70, advanceRateBps: 6_000 }),
+      policy,
+    );
+
+    expect(outcome).toMatchObject({ advanceSompi: 600_000_000_000n, status: "APPROVED" });
+  });
+
+  it("refuses a grant whose score is under every band, whatever rate it asks for", () => {
+    const outcome = decideAdvance(evidence(), assessment({ score: 59 }), policy);
+
+    expect(outcome).toMatchObject(REFUSED);
+    expect(outcome.reasons).toContain(
+      "A score of 59 is under every score band of the policy: no advance.",
     );
   });
 

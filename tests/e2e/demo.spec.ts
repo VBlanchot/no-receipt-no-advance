@@ -43,6 +43,9 @@ test("walks the nominal invoice from its document to the repayment split", async
 
   // 3 and 4. What the code allows, and the receipt that says so.
   await expect(page.getByTestId("rate-cap")).toHaveText("at most 90 %");
+  await expect(page.getByTestId("score-bands")).toHaveText(
+    "90 % from 80, 70 % from 60, none below",
+  );
   await expect(page.getByTestId("granted-advance")).toContainText("9 KAS");
   await expect(page.getByTestId("case-status")).toContainText("APPROVED");
   await expect(page.getByTestId("receipt-json")).toContainText('"advanceSompi": "900000000"');
