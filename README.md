@@ -33,6 +33,8 @@ receipt of the decision that allows it._
 - [💎 Why Kaspa](#-why-kaspa)
 - [🚀 Quick start](#-quick-start)
 - [🔗 Going on-chain (testnet): the covenant proof](#-going-on-chain-testnet-the-covenant-proof)
+- [🏗️ Architecture](#️-architecture)
+- [🔄 Lifecycle](#-lifecycle)
 - [📜 Scripts](#-scripts)
 
 ## 🎯 The pitch
@@ -131,6 +133,87 @@ node scripts/prove-covenant.mjs --submit --financier-key ../financier.json --sup
 The real run writes `docs/proofs.md` only if the network enforced the rule.
 
 ⚠️ **Testnet only.** A key that ever held real funds must never be given to these scripts.
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart TB
+  UI["/demo · /verify"] --> API["API routes<br/>apiHandler · bearer token"]
+  API --> WF["Workflow<br/>decision → approval → advance → repayment or expiry"]
+
+  subgraph AI["AI layer · swappable"]
+    direction TB
+    RESEARCH["Company research<br/>register · BODACC · Vane, cached"]
+    AGENT["Risk agent<br/>versioned, hashed prompt"]
+    MODEL["One provider adapter<br/>Anthropic · Google · OpenAI · Mistral · Ollama<br/>or a frozen seed, labelled as such"]
+    RESEARCH --> AGENT --> MODEL
+  end
+
+  subgraph RULES["Rules in code"]
+    direction TB
+    GOV["Governance<br/>caps · usual address · double financing · human approval"]
+    RECEIPT["Decision receipt<br/>JCS + SHA-256, chained"]
+    GOV --> RECEIPT
+  end
+
+  subgraph LEDGER["Ledger layer · swappable"]
+    direction TB
+    MOCK["Mock ledger<br/>offline · escrow mode: payload"]
+    KASPA["Kaspa ledger<br/>testnet-10 · escrow mode: covenant"]
+  end
+
+  WF -- "invoice, document" --> AI
+  AI -- "a proposal, nothing more" --> GOV
+  RECEIPT -- "no receipt, no escrow address" --> LEDGER
+```
+
+The boundary is two narrow contracts. The AI layer returns a **proposal** (`RiskAssessment`): a
+decision, a score, a rate, its sources. Whatever model answers, governance turns that proposal
+into the decision and the receipt records it. The ledger layer only accepts a **receipt**
+([`FinancingLedger`](src/financing-ledger/types.ts)): it derives the escrow address from it, locks,
+and releases exactly its amount to its supplier. So the model can be swapped without touching a
+rule, and the mock ledger can be swapped for Kaspa without touching a decision. The page always
+says which of the two ledgers answered, and never calls the mock escrow a covenant.
+
+## 🔄 Lifecycle
+
+```mermaid
+sequenceDiagram
+  actor S as Supplier
+  participant A as App (governance)
+  participant M as AI (risk agent)
+  participant E as Escrow (ledger)
+  actor F as Financier
+  actor D as Debtor
+
+  S->>A: invoice and its document
+  A->>M: invoice, document, research on both companies
+  M-->>A: proposal (decision, score, rate, sources)
+  A->>A: caps, usual address, double financing
+  A-->>S: decision receipt (seq 1, hash)
+  opt advance above the approval threshold
+    F->>A: approve or reject
+    A-->>S: new receipt chained to the first (seq 2)
+  end
+  F->>E: lock the advance at the address derived from the receipt
+  E->>S: advance, exactly the receipt amount, anchored as AIA1 + receipt hash
+  alt the debtor pays the invoice
+    D->>E: invoice amount
+    E->>F: advance and fee
+    E->>S: balance
+  else funds locked but never released, deadline passed
+    E->>F: locked funds return
+  end
+```
+
+Every step above runs on the mock ledger. The end-to-end tests walk them up to the repayment
+([`demo.spec.ts`](tests/e2e/demo.spec.ts), [`api.spec.ts`](tests/e2e/api.spec.ts),
+[`verify.spec.ts`](tests/e2e/verify.spec.ts)); the expiry after the deadline is covered by the
+[unit tests of the mock ledger](tests/unit/financing-ledger/mock/mock-ledger.test.ts). The Kaspa
+ledger differs on the last two, as
+[ADR 0002](docs/adr/0002-kaspa-ledger-on-chain.md) records: the debtor pays the financier off
+chain and the financier's wallet sends the supplier its balance, with no script enforcing the
+split; and the expiry is refused as unsupported instead of being simulated.
 
 ## 📜 Scripts
 
