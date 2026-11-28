@@ -37,7 +37,11 @@ export interface FinancingLedger {
   lockFunds(receipt: DecisionReceipt, deadline: string): Promise<Escrow>;
   releaseAdvance(escrow: Escrow, receipt: DecisionReceipt): Promise<TxRef>;
   repay(escrow: Escrow, split: RepaymentSplit): Promise<TxRef>;
-  expire(escrow: Escrow): Promise<TxRef>;
+  /**
+   * The receipt again, as for the advance: an escrow that is a script is spent by revealing that
+   * script, and only the receipt it commits to rebuilds it.
+   */
+  expire(escrow: Escrow, receipt: DecisionReceipt): Promise<TxRef>;
   readAnchor(txid: string): Promise<Anchor | null>;
   /**
    * The address `lockFunds` would fund for this receipt and deadline, with nothing locked and

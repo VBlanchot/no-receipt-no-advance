@@ -180,7 +180,7 @@ export class FinancingWorkflow {
           `Cannot expire case ${caseId} before its deadline, ${escrow.deadline}.`,
         );
       }
-      const { txid } = await this.deps.ledger.expire(escrow);
+      const { txid } = await this.deps.ledger.expire(escrow, approved.receipt);
       return { ...approved, status: "EXPIRED", txids: { ...approved.txids, expiry: txid } };
     });
   }

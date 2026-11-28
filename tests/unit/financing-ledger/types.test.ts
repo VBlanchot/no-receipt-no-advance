@@ -43,6 +43,12 @@ describe("FinancingLedger contract", () => {
     >();
   });
 
+  it("cannot return locked funds without the receipt they were locked on", () => {
+    expectTypeOf<FinancingLedger["expire"]>().parameters.toEqualTypeOf<
+      [escrow: Escrow, receipt: DecisionReceipt]
+    >();
+  });
+
   it("locks the amount and the destination written in the receipt", async () => {
     const escrow = await ledgerDouble().lockFunds(receipt, DEADLINE);
 
@@ -61,7 +67,7 @@ describe("FinancingLedger contract", () => {
 
     await expect(ledger.releaseAdvance(escrow, receipt)).resolves.toEqual({ txid: TXID });
     await expect(ledger.repay(escrow, split)).resolves.toEqual({ txid: TXID });
-    await expect(ledger.expire(escrow)).resolves.toEqual({ txid: TXID });
+    await expect(ledger.expire(escrow, receipt)).resolves.toEqual({ txid: TXID });
   });
 
   it("returns no anchor for a transaction that carries no receipt", async () => {

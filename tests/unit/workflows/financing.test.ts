@@ -48,7 +48,7 @@ function recordingLedger() {
     releaseAdvance: async (_escrow, receipt) => record(`release seq ${receipt.seq}`, TXIDS.release),
     repay: async (_escrow, split) =>
       record(`repay ${split.financierSompi} + ${split.supplierSompi}`, TXIDS.repay),
-    expire: async () => record("expire", TXIDS.expire),
+    expire: async (_escrow, receipt) => record(`expire seq ${receipt.seq}`, TXIDS.expire),
     readAnchor: async () => null,
     escrowAddress: () => escrowJson.address,
     readPayments: async () => null,
@@ -363,7 +363,7 @@ describe("FinancingWorkflow.expire", () => {
 
     const expired = await w.workflow.expire(w.id);
 
-    expect(w.calls.at(-1)).toBe("expire");
+    expect(w.calls.at(-1)).toBe("expire seq 1");
     expect(expired.status).toBe("EXPIRED");
     expect(expired.txids).toEqual({ expiry: TXIDS.expire });
   });

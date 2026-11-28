@@ -77,6 +77,17 @@ function refused(kind: Spend["kind"], why: string): Error {
 }
 
 /**
+ * Whom and how much a spend pays is judged by checkSpend; this binds every other byte of the
+ * receipt. On Kaspa the same holds for both branches of the script: neither can be spent
+ * without the script, which only the receipt rebuilds.
+ */
+function assertCommitsTo(escrow: Escrow, receipt: DecisionReceipt, kind: Spend["kind"]): void {
+  if (mockEscrowAddress(receipt) !== escrow.address) {
+    throw refused(kind, "the escrow address does not commit to this receipt");
+  }
+}
+
+/**
  * The ledger of the tests and of the offline demo: no network, no global state, and time read
  * from an injected clock. It has no spend rule of its own: every spend is judged by checkSpend.
  */
@@ -123,10 +134,7 @@ export class MockLedger implements FinancingLedger {
     const paid = { to: receipt.output.supplierAddress, sompi: BigInt(receipt.output.advanceSompi) };
     const spend: Spend = { kind: "advance", payments: [paid], now: this.now() };
     const account = this.judge(escrow.address, spend);
-    // Destination and amount are judged above; this binds every other byte of the receipt.
-    if (mockEscrowAddress(receipt) !== escrow.address) {
-      throw refused(spend.kind, "the escrow address does not commit to this receipt");
-    }
+    assertCommitsTo(escrow, receipt, spend.kind);
     return this.settle(account, spend, encodeAnchorPayload(receiptHash(receipt)));
   }
 
@@ -139,10 +147,12 @@ export class MockLedger implements FinancingLedger {
     return this.settle(this.judge(escrow.address, spend), spend, NO_PAYLOAD);
   }
 
-  async expire(escrow: Escrow): Promise<TxRef> {
+  async expire(escrow: Escrow, receipt: DecisionReceipt): Promise<TxRef> {
     const refund = { to: MOCK_FINANCIER_ADDRESS, sompi: escrow.amount };
     const spend: Spend = { kind: "expire", payments: [refund], now: this.now() };
-    return this.settle(this.judge(escrow.address, spend), spend, NO_PAYLOAD);
+    const account = this.judge(escrow.address, spend);
+    assertCommitsTo(escrow, receipt, spend.kind);
+    return this.settle(account, spend, NO_PAYLOAD);
   }
 
   async readAnchor(txid: string): Promise<Anchor | null> {

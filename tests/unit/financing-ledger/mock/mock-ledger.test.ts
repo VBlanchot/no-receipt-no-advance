@@ -241,23 +241,38 @@ describe("MockLedger.expire", () => {
   it("refuses to expire before the deadline", async () => {
     const { ledger, escrow } = await funded();
 
-    await expect(ledger.expire(escrow)).rejects.toThrow("Spend refused (expire): before-deadline.");
+    await expect(ledger.expire(escrow, receipt)).rejects.toThrow(
+      "Spend refused (expire): before-deadline.",
+    );
   });
 
   it("refuses an escrow whose deadline the caller moved back", async () => {
     const { ledger, escrow } = await funded();
     const hurried = { ...escrow, deadline: "2026-11-28T00:00:00Z" };
 
-    await expect(ledger.expire(hurried)).rejects.toThrow(
+    await expect(ledger.expire(hurried, receipt)).rejects.toThrow(
       "Spend refused (expire): before-deadline.",
     );
+  });
+
+  it("refuses a receipt modified by one character, even after the deadline", async () => {
+    const { clock, ledger, escrow } = await funded();
+    clock.now = AT_DEADLINE;
+
+    await expect(ledger.expire(escrow, tampered)).rejects.toThrow(
+      "Spend refused (expire): the escrow address does not commit to this receipt.",
+    );
+    // The funds are still locked: the true receipt takes them back.
+    await expect(ledger.expire(escrow, receipt)).resolves.toMatchObject({
+      txid: expect.any(String),
+    });
   });
 
   it("returns the locked funds to the financier from the deadline on", async () => {
     const { clock, ledger, escrow } = await funded();
     clock.now = AT_DEADLINE;
 
-    const expiry = await ledger.expire(escrow);
+    const expiry = await ledger.expire(escrow, receipt);
 
     expect(expiry.txid).toMatch(TXID_SHAPE);
     expect(await ledger.readPayments(expiry.txid)).toEqual([
@@ -268,7 +283,7 @@ describe("MockLedger.expire", () => {
   it("refuses to release the advance once the escrow has expired", async () => {
     const { clock, ledger, escrow } = await funded();
     clock.now = AT_DEADLINE;
-    await ledger.expire(escrow);
+    await ledger.expire(escrow, receipt);
 
     await expect(ledger.releaseAdvance(escrow, receipt)).rejects.toThrow(
       "Spend refused (advance): the escrow is expired, not locked.",
@@ -279,7 +294,7 @@ describe("MockLedger.expire", () => {
     const { clock, ledger, escrow } = await advanced();
     clock.now = AT_DEADLINE;
 
-    await expect(ledger.expire(escrow)).rejects.toThrow(
+    await expect(ledger.expire(escrow, receipt)).rejects.toThrow(
       "Spend refused (expire): the escrow is advanced, not locked.",
     );
   });
@@ -289,7 +304,7 @@ describe("MockLedger.expire", () => {
     await ledger.repay(escrow, SPLIT);
     clock.now = AT_DEADLINE;
 
-    await expect(ledger.expire(escrow)).rejects.toThrow(
+    await expect(ledger.expire(escrow, receipt)).rejects.toThrow(
       "Spend refused (expire): the escrow is repaid, not locked.",
     );
   });
