@@ -1,21 +1,34 @@
 // The API as Next.js really serves it: routing, dynamic segments, authentication and JSON, on the
-// offline mock ledger. Each demo invoice can be financed once per server, so every spec file
-// keeps to its own demo cases: this one uses "fake-supplier" and "large".
+// offline mock ledger. Each demo invoice can be financed once per server: of the spec files on
+// the shared server (playwright.config.ts), this is the only one that submits any.
 import { expect, test } from "@playwright/test";
 
 import { E2E_API_TOKEN } from "./api-token";
 
 const authorization = `Bearer ${E2E_API_TOKEN}`;
 
-test.describe("without a token", () => {
-  test("every case route answers 401 in the single error format", async ({ request }) => {
-    const refused = await request.post("/api/cases", { data: { demoCase: "nominal" } });
+/** Well formed, and held by no case: what a route answers for it shows how far the request got. */
+const NO_SUCH_CASE = "/api/cases/case-0000000000000000";
+const CASE_ACTIONS = ["approve", "reject", "advance", "repay", "expire"];
+const ROUTES = [
+  ["GET", "/api/demo-cases"],
+  ["GET", NO_SUCH_CASE],
+  ["POST", "/api/cases"],
+  ...CASE_ACTIONS.map((action) => ["POST", `${NO_SUCH_CASE}/${action}`] as const),
+  ["POST", "/api/verify"],
+] as const;
 
-    expect(refused.status()).toBe(401);
-    expect(await refused.json()).toMatchObject({
-      error: { code: "UNAUTHENTICATED", correlationId: refused.headers()["x-correlation-id"] },
+test.describe("without a token", () => {
+  for (const [method, path] of ROUTES) {
+    test(`${method} ${path} answers 401 in the single error format`, async ({ request }) => {
+      const refused = await request.fetch(path, { method });
+
+      expect(refused.status()).toBe(401);
+      expect(await refused.json()).toMatchObject({
+        error: { code: "UNAUTHENTICATED", correlationId: refused.headers()["x-correlation-id"] },
+      });
     });
-  });
+  }
 });
 
 test.describe("with the token", () => {
@@ -29,6 +42,31 @@ test.describe("with the token", () => {
     expect(disclaimer).toContain("fictitious");
     expect(cases).toHaveLength(5);
     expect(JSON.stringify(cases)).not.toContain("seedAssessment");
+  });
+
+  test("lends no frozen answer to a demo invoice owed by another debtor", async ({ request }) => {
+    const { cases } = await (await request.get("/api/demo-cases")).json();
+    const invoiceOf = (wanted: string) =>
+      cases.find(({ key }: { key: string }) => key === wanted).invoice;
+    // The nominal invoice, granted by its seed, here owed by the debtor in proceedings.
+    const invoice = {
+      ...invoiceOf("nominal"),
+      debtorSiren: invoiceOf("debtor-in-proceedings").debtorSiren,
+    };
+
+    const submitted = await request.post("/api/cases", {
+      data: { invoice, documentText: "INVOICE FA-2026-0042" },
+    });
+    const decided = await submitted.json();
+
+    expect(submitted.status()).toBe(200);
+    expect(decided).toMatchObject({
+      status: "REFUSED",
+      ai: { source: "seed" },
+      decision: { decision: "refuse", advanceSompi: "0" },
+    });
+    expect(decided.decision.reasons).toContain("no seed for this invoice");
+    expect(JSON.stringify(decided)).not.toContain("active large company");
   });
 
   test("refuses an invoice paid to an unusual address, and reads the case back", async ({
@@ -112,7 +150,7 @@ test.describe("with the token", () => {
   });
 
   test("answers 404 for a case that does not exist", async ({ request }) => {
-    const missing = await request.get("/api/cases/case-0000000000000000");
+    const missing = await request.get(NO_SUCH_CASE);
 
     expect(missing.status()).toBe(404);
     expect(await missing.json()).toMatchObject({ error: { code: "CASE_NOT_FOUND" } });

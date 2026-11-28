@@ -30,6 +30,10 @@ amount to the supplier) and the refund to the financier after a deadline. It is 
 (`src/financing-ledger/escrow/covenant-spend.ts`), which also carries the anchor payload
 `AIA1` + commitment.
 
+As covenants go, this one is stateless: a pay-to-script-hash script that reads the outputs of the
+spending transaction with the KIP-10 introspection opcodes. The script holds no state and commits
+to 32 bytes.
+
 ## What is proven on chain
 
 On testnet-10, against kaspad 2.1.0, with one locked output and three spends signed by the same

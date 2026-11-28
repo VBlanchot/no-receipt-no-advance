@@ -194,18 +194,19 @@ export const DEMO_CASES: readonly DemoCase[] = [
   ),
 ];
 
+const INVOICE_FIELDS = Invoice.keyof().options;
+
 /**
- * The frozen answer for an invoice, found by supplier and invoice number. It is the `seedFor` of
- * the risk agent: what the receipt shows as "seed" or "seed-fallback".
+ * The frozen answer for an invoice: the seed of the demo invoice it is, field for field. A seed
+ * describes one invoice, so the same number owed by another debtor, for another amount or paid to
+ * another address gets none. It is the `seedFor` of the risk agent: what the receipt shows as
+ * "seed" or "seed-fallback".
  */
-export function seedAssessmentFor(
-  invoice: Pick<Invoice, "supplierSiren" | "number">,
-): RiskAssessment {
-  const known = DEMO_CASES.find(
-    (demo) =>
-      demo.invoice.supplierSiren === invoice.supplierSiren &&
-      demo.invoice.number === invoice.number,
-  );
+export function seedAssessmentFor(invoice: Invoice): RiskAssessment {
+  const known = DEMO_CASES.find((demo) => {
+    const own = Invoice.parse(demo.invoice);
+    return INVOICE_FIELDS.every((field) => own[field] === invoice[field]);
+  });
   return known?.seedAssessment ?? NO_SEED;
 }
 

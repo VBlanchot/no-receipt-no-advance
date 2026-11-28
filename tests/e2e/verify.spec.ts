@@ -1,14 +1,11 @@
 // /verify as a visitor uses it, in a real browser, on the offline mock ledger. Each demo invoice
-// can be financed once per server and the other spec files finance all five, so this one submits
-// the nominal invoice to another debtor: a different invoice for the registry, the same supplier
-// and number for the frozen answer of the AI.
+// can be financed once per server, so this file has a server of its own (playwright.config.ts):
+// the nominal invoice it pays is the one demo.spec.ts pays too.
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
 
 import { E2E_API_TOKEN } from "./api-token";
 
 const authorization = `Bearer ${E2E_API_TOKEN}`;
-/** Nine digits that fail the checksum of a SIREN: no legal entity holds this one. */
-const E2E_DEBTOR = "999999999";
 const ALL_CHECKS = [
   "receipt-schema",
   "receipt-hash",
@@ -33,14 +30,7 @@ async function paidCase(request: APIRequestContext): Promise<PaidCase> {
     expect(answer.status(), `${path}: ${await answer.text()}`).toBe(200);
     return answer.json();
   };
-  const catalogue = await (
-    await request.get("/api/demo-cases", { headers: { authorization } })
-  ).json();
-  const nominal = catalogue.cases.find(({ key }: { key: string }) => key === "nominal");
-  const decided = await post("/api/cases", {
-    invoice: { ...nominal.invoice, debtorSiren: E2E_DEBTOR },
-    documentText: nominal.documentText,
-  });
+  const decided = await post("/api/cases", { demoCase: "nominal" });
   return post(`/api/cases/${decided.id}/advance`, {});
 }
 

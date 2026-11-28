@@ -19,7 +19,7 @@ receipt of the decision that allows it._
 
 ![Vitest](https://img.shields.io/badge/Vitest-5-6E9F18?logo=vitest&logoColor=white)
 ![Playwright](https://img.shields.io/badge/Playwright-1.65-2EAD33?logo=playwright&logoColor=white)
-![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522.13-339933?logo=nodedotjs&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522.18-339933?logo=nodedotjs&logoColor=white)
 [![CI](https://github.com/VBlanchot/no-receipt-no-advance/actions/workflows/ci.yml/badge.svg)](https://github.com/VBlanchot/no-receipt-no-advance/actions/workflows/ci.yml)
 
 </div>
@@ -138,7 +138,7 @@ Runs offline on a deterministic mock ledger, with frozen AI answers shown as `se
 network.
 
 ```bash
-# Prerequisites: Node ≥ 22.13
+# Prerequisites: Node ≥ 22.18
 npm install
 cp .env.example .env
 # In .env, set API_TOKEN to any random value (openssl rand -hex 32): the API refuses every
@@ -155,6 +155,10 @@ WASM SDK: run `npm run sdk:fetch` once (a download, SHA-256 verified).
 - **[`/verify`](http://localhost:3000/verify)** takes the receipt downloaded at step 4 and answers
   eight checks one by one, from the recomputed hash to the payment of the supplier. It also says
   what a receipt does not prove: that the decision was right, or that the inputs were true.
+
+Both pages receive the API token from their server, so the app is an **operator console**:
+`npm run dev` and `npm run start` listen on `127.0.0.1` only, never on the network
+([ADR 0003](docs/adr/0003-demo-auth.md)).
 
 ⚠️ **Testnet only.** The app refuses any network that is not a Kaspa testnet. Never use a real key.
 
@@ -312,16 +316,16 @@ until the chain is past the deadline.
 
 | Command                  | Purpose                                                                               |
 | ------------------------ | ------------------------------------------------------------------------------------- |
-| `npm run dev`            | Development server                                                                    |
+| `npm run dev`            | Development server, on the local interface only (127.0.0.1)                           |
 | `npm run build`          | Production build                                                                      |
-| `npm run start`          | Serve the production build                                                            |
+| `npm run start`          | Serve the production build, on the local interface only (127.0.0.1)                   |
 | `npm run lint`           | ESLint with the SonarJS and Next.js rules, no warning allowed                         |
 | `npm run format`         | Rewrite every file with Prettier                                                      |
 | `npm run format:check`   | Check the formatting without writing                                                  |
 | `npm run typecheck`      | TypeScript, without emitting                                                          |
 | `npm test`               | Unit and integration tests (Vitest)                                                   |
 | `npm run test:coverage`  | The same tests with the coverage thresholds (80 % lines and functions, 70 % branches) |
-| `npm run test:e2e`       | End-to-end tests (Playwright), on the mock ledger and port 3100                       |
+| `npm run test:e2e`       | End-to-end tests (Playwright) on the production build, mock ledger, ports from 3100   |
 | `npm run dup`            | Copy-paste detection (jscpd)                                                          |
 | `npm run deadcode`       | Unused files, exports and dependencies (knip)                                         |
 | `npm run quality`        | Quality gate: format, lint, types, duplication, dead code, tests with coverage        |

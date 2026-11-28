@@ -148,15 +148,22 @@ describe("the fake supplier case", () => {
 });
 
 describe("seedAssessmentFor", () => {
+  const OTHER_ADDRESS = demo("fake-supplier").invoice.supplierAddress;
+
   it.each(DEMO_CASES)("$key: finds the seed of the parsed invoice", (demoCase) => {
     expect(seedAssessmentFor(Invoice.parse(demoCase.invoice))).toBe(demoCase.seedAssessment);
   });
 
+  // One field away from the nominal invoice is another invoice: its seed says nothing about it.
   it.each([
-    ["an unknown invoice number", { supplierSiren: LEON_GROSSE, number: "FA-2099-0001" }],
-    ["a demo number under another supplier", { supplierSiren: VINCI, number: "FA-2026-0042" }],
-  ])("proposes nothing for %s", (_case, invoice) => {
-    const seed = seedAssessmentFor(invoice);
+    ["an unknown invoice number", { number: "FA-2099-0001" }],
+    ["a demo number under another supplier", { supplierSiren: VINCI }],
+    ["a demo number owed by a debtor in proceedings", { debtorSiren: CAMAIEU_INTERNATIONAL }],
+    ["a demo invoice paid to another address", { supplierAddress: OTHER_ADDRESS }],
+    ["a demo invoice for another amount", { amount: 1_000_000_001n }],
+    ["a demo invoice due another day", { dueDate: "2027-01-28" }],
+  ])("proposes nothing for %s", (_case, change) => {
+    const seed = seedAssessmentFor({ ...Invoice.parse(demo("nominal").invoice), ...change });
 
     expect(RiskAssessment.parse(seed)).toEqual({
       decision: "refuse",

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { DEMO_CASES, seedAssessmentFor } from "@/agents/demo-cases";
-import { fakeProvider } from "@/agents/providers/fake";
 import { ProviderError } from "@/agents/providers/provider";
 import { assessRisk } from "@/agents/risk-agent";
 import { Invoice } from "@/domain/entities";
 
+import { fakeProvider } from "../../fixtures/fake-provider";
 import { caseResearch as research } from "../../fixtures/research";
 
 /** The risk agent as the app wires it: a demo case in, the seeds of the demo behind it. */

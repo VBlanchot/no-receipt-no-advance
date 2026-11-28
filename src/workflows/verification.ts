@@ -114,7 +114,7 @@ function chainCheck(receipt: DecisionReceipt, onRecord?: DecidedCase): Check {
 
 /**
  * The advance is what a receipt allows, so the ledger cannot date it before the receipt was
- * signed. The date of an anchor that is another receipt's says nothing about this one.
+ * issued. The date of an anchor that is another receipt's says nothing about this one.
  */
 function dateCheck(receipt: DecisionReceipt, anchor: Anchor, anchorsIt: boolean): Check {
   if (!anchorsIt) {
@@ -128,14 +128,49 @@ function dateCheck(receipt: DecisionReceipt, anchor: Anchor, anchorsIt: boolean)
   return check(
     DATE,
     ok,
-    `Anchored ${anchor.anchoredAt}, ${ok ? "not before" : "before"} the receipt was signed (${receipt.timestamp}).`,
+    `Anchored ${anchor.anchoredAt}, ${ok ? "not before" : "before"} the receipt was issued (${receipt.timestamp}).`,
   );
+}
+
+/** Null when the ledger refuses to derive one: a refusal, an amount or an address it rejects. */
+function addressFrom(
+  ledger: Records["ledger"],
+  receipt: DecisionReceipt,
+  deadline: string,
+): string | null {
+  try {
+    return ledger.escrowAddress(receipt, deadline);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Anyone can write the hash of a receipt in a transaction of their own. Where a script guards the
+ * advance, an anchor only counts when its funds came from the escrow rebuilt from this receipt. A
+ * payload escrow has no script at its address, so its anchor is held to the hash alone.
+ */
+function issuerCheck(
+  ledger: Records["ledger"],
+  receipt: DecisionReceipt,
+  anchor: Anchor,
+  escrow: DecidedCase["escrow"],
+): Pick<Check, "ok" | "detail"> {
+  if (escrow?.mode !== "covenant") {
+    return { ok: true, detail: "" };
+  }
+  const ok = anchor.issuerAddress === addressFrom(ledger, receipt, escrow.deadline);
+  return {
+    ok,
+    detail: ` Its funds came from ${anchor.issuerAddress}, ${ok ? "the escrow this receipt gives" : "not the escrow this receipt gives"}.`,
+  };
 }
 
 async function anchorChecks(
   ledger: Records["ledger"],
   receipt: DecisionReceipt,
   txid: string | undefined,
+  escrow: DecidedCase["escrow"],
 ): Promise<Check[]> {
   if (txid === undefined) {
     return allFailed(ANCHOR_CHECKS, "No transaction was given and no advance is on record.");
@@ -147,12 +182,14 @@ async function anchorChecks(
       `Transaction ${txid} anchors no receipt on the ${ledger.mode} ledger.`,
     );
   }
-  const ok = verifyReceipt(receipt, anchor.receiptHash);
+  const hashed = verifyReceipt(receipt, anchor.receiptHash);
+  const issuer = issuerCheck(ledger, receipt, anchor, escrow);
+  const ok = hashed && issuer.ok;
   return [
     check(
       ANCHOR,
       ok,
-      `Transaction ${txid} anchors ${anchor.receiptHash} on the ${ledger.mode} ledger since ${anchor.anchoredAt}: ${ok ? "the hash of this receipt" : "not the hash of this receipt"}.`,
+      `Transaction ${txid} anchors ${anchor.receiptHash} on the ${ledger.mode} ledger since ${anchor.anchoredAt}: ${hashed ? "the hash of this receipt" : "not the hash of this receipt"}.${issuer.detail}`,
     ),
     dateCheck(receipt, anchor, ok),
   ];
@@ -190,19 +227,6 @@ async function paymentCheck(
     ok,
     `Transaction ${txid} ${ok ? "paid" : "did not pay"} ${amount} to ${expected.to} on the ${ledger.mode} ledger.`,
   );
-}
-
-/** Null when the ledger refuses to derive one: a refusal, an amount or an address it rejects. */
-function addressFrom(
-  ledger: Records["ledger"],
-  receipt: DecisionReceipt,
-  deadline: string,
-): string | null {
-  try {
-    return ledger.escrowAddress(receipt, deadline);
-  } catch {
-    return null;
-  }
 }
 
 /**
@@ -258,7 +282,12 @@ export async function checkReceipt(records: Records, claim: Claim): Promise<Chec
     check(SCHEMA, true, "A valid nrna/1 decision receipt."),
     hashCheck(claim, receipt, onRecord),
     chainCheck(receipt, onRecord),
-    ...(await anchorChecks(records.ledger, receipt, claim.txid ?? onRecord?.txids.advance)),
+    ...(await anchorChecks(
+      records.ledger,
+      receipt,
+      claim.txid ?? onRecord?.txids.advance,
+      onRecord?.escrow,
+    )),
     ...(await escrowChecks(records.ledger, receipt, onRecord)),
   ];
 }

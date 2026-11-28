@@ -2,6 +2,8 @@
 // thing the ledger answers and reads which checks break.
 import { describe, expect, it } from "vitest";
 
+import { Escrow } from "@/domain/entities";
+import { MOCK_FINANCIER_ADDRESS } from "@/financing-ledger/mock/mock-ledger";
 import type { DecidedCase } from "@/workflows/decision";
 import { checkReceipt } from "@/workflows/verification";
 
@@ -16,6 +18,14 @@ import { DECIDED_AT } from "../../fixtures/workflow";
 
 /** What the Kaspa ledger locks on top of an advance, for the fee of the spend. */
 const FEE_MARGIN = 300_000n;
+
+/** The paid case as a ledger with a script at the escrow address records it. */
+async function covenantCase() {
+  const { records, receipt, advanced } = await advancedCase();
+  const escrow = Escrow.parse({ ...advanced.escrow, mode: "covenant" });
+  const onRecord: DecidedCase = { ...advanced, escrow };
+  return { records: { ...records, findCase: () => onRecord }, receipt, escrow };
+}
 
 describe("checkReceipt and what the ledger shows", () => {
   it("accepts a lock that holds more than the advance, as the fee margin on Kaspa", async () => {
@@ -97,7 +107,7 @@ describe("checkReceipt and what the ledger shows", () => {
     );
   });
 
-  it("refuses an anchor the ledger dates before the receipt was signed", async () => {
+  it("refuses an anchor the ledger dates before the receipt was issued", async () => {
     const { records, receipt } = await advancedCase();
     const early = recordsWith(records, {
       readAnchor: async (txid) => {
@@ -110,10 +120,39 @@ describe("checkReceipt and what the ledger shows", () => {
     const broken = await checkReceipt(early, { receipt });
 
     expect(detailOf(kept, "anchor-date")).toBe(
-      `Anchored ${DECIDED_AT}, not before the receipt was signed (${receipt.timestamp}).`,
+      `Anchored ${DECIDED_AT}, not before the receipt was issued (${receipt.timestamp}).`,
     );
     expect(verdicts(broken)).toEqual({ ...ALL_KEPT, "anchor-date": false });
     expect(detailOf(broken, "anchor-date")).toContain("2026-11-28T09:59:59.000Z, before the");
+  });
+
+  it("keeps the anchor of a covenant escrow whose funds came from the escrow of the receipt", async () => {
+    const { records, receipt, escrow } = await covenantCase();
+    const fromEscrow = recordsWith(records, {
+      readAnchor: async (txid) => {
+        const anchor = await records.ledger.readAnchor(txid);
+        return anchor && { ...anchor, issuerAddress: escrow.address };
+      },
+    });
+
+    const checks = await checkReceipt(fromEscrow, { receipt });
+
+    expect(verdicts(checks)).toEqual(ALL_KEPT);
+    expect(detailOf(checks, "anchor")).toContain(
+      `the hash of this receipt. Its funds came from ${escrow.address}, the escrow this receipt gives.`,
+    );
+  });
+
+  it("refuses, for a covenant escrow, an anchor anyone could write from another address", async () => {
+    const { records, receipt } = await covenantCase();
+
+    const checks = await checkReceipt(records, { receipt });
+
+    expect(verdicts(checks)).toEqual({ ...ALL_KEPT, anchor: false, "anchor-date": false });
+    expect(detailOf(checks, "anchor")).toContain(
+      `the hash of this receipt. Its funds came from ${MOCK_FINANCIER_ADDRESS}, not the escrow this receipt gives.`,
+    );
+    expect(detailOf(checks, "anchor-date")).toContain("does not anchor this receipt");
   });
 
   it("lets a ledger that cannot be read fail the verification, not pass for a broken check", async () => {

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { PRICE_TABLE } from "@/agents/pricing";
-import { fakeProvider } from "@/agents/providers/fake";
 import { type Completion, ProviderError } from "@/agents/providers/provider";
 import { estimatePromptTokens, MAX_PROMPT_TOKENS, reason } from "@/agents/reason";
 import { RiskAssessment } from "@/domain/entities";
 
 import { assessmentJson } from "../../fixtures/batipro";
+import { fakeProvider } from "../../fixtures/fake-provider";
 
 const HAIKU = { provider: "anthropic", model: "claude-haiku-5-5" };
 const HAIKU_REF = { provider: "anthropic", name: "claude-haiku-5-5" };

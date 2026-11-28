@@ -3,27 +3,56 @@ import { defineConfig, devices } from "@playwright/test";
 import { E2E_API_TOKEN } from "./tests/e2e/api-token";
 
 const isCI = Boolean(process.env["CI"]);
-// Not 3000: the Vane search container listens there on developer machines, and
-// reuseExistingServer would silently run the suite against it instead of the app.
-const E2E_PORT = 3100;
-const baseURL = `http://localhost:${E2E_PORT}`;
+
+// A server finances each demo invoice once, for as long as its process lives. Every spec file
+// that would finance an invoice another file needs gets a server of its own; the others share
+// one. Not 3000: another application listens there on developer machines.
+const SHARED_PORT = 3100;
+const OWN_PORT = { demo: 3101, verify: 3102, rejection: 3103 } as const;
+const OWN_SPECS = Object.entries(OWN_PORT).map(([name, port]) => ({
+  name,
+  port,
+  spec: `**/${name}.spec.ts`,
+}));
+
+/** 127.0.0.1, not localhost: the IPv4 loopback, whatever localhost resolves to. */
+const origin = (port: number) => `http://127.0.0.1:${port}`;
+const browserOn = (port: number) => ({ ...devices["Desktop Chrome"], baseURL: origin(port) });
+const serve = (port: number) => `npm run start -- --port ${port}`;
 
 export default defineConfig({
   testDir: "./tests/e2e",
   forbidOnly: isCI,
-  retries: isCI ? 2 : 0,
+  // No retry: a second attempt meets the invoices the first one financed, and cannot pass.
+  retries: 0,
   reporter: isCI ? "html" : "list",
-  use: { baseURL, trace: "on-first-retry" },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: {
-    // CI tests the production build; locally the dev server is faster to start.
-    command: isCI
-      ? `npm run build && npm run start -- --port ${E2E_PORT}`
-      : `npm run dev -- --port ${E2E_PORT}`,
-    url: baseURL,
-    reuseExistingServer: !isCI,
-    // E2E always runs on the offline mock ledger, whatever the local .env says, and with its own
-    // API token: without one the API refuses every request.
-    env: { LEDGER: "mock", KASPA_NETWORK: "testnet-10", API_TOKEN: E2E_API_TOKEN },
-  },
+  use: { trace: "retain-on-failure" },
+  projects: [
+    {
+      name: "shared",
+      testIgnore: OWN_SPECS.map(({ spec }) => spec),
+      use: browserOn(SHARED_PORT),
+    },
+    ...OWN_SPECS.map(({ name, port, spec }) => ({ name, testMatch: spec, use: browserOn(port) })),
+  ],
+  // The production build, here and in CI: `next dev` refuses a second server in one directory.
+  // Playwright starts the servers in this order and waits for each, so the first one builds for
+  // all of them.
+  webServer: [SHARED_PORT, ...Object.values(OWN_PORT)].map((port, index) => ({
+    command: index === 0 ? `npm run build && ${serve(port)}` : serve(port),
+    url: origin(port),
+    // Never an existing server: a taken port must fail the run, not lend it someone else's app.
+    reuseExistingServer: false,
+    timeout: 180_000,
+    // Pinned whatever the local .env says, because the assertions depend on it: the offline mock
+    // ledger, no model (frozen seed answers), no live research (cached company facts), and a token
+    // of its own, without which the API refuses every request.
+    env: {
+      LEDGER: "mock",
+      KASPA_NETWORK: "testnet-10",
+      API_TOKEN: E2E_API_TOKEN,
+      AI_PROVIDER: "",
+      RESEARCH_LIVE: "false",
+    },
+  })),
 });
