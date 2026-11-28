@@ -13,6 +13,14 @@ const API_KEY = "sk-test-0123456789";
 const prompt = { system: "You assess invoices.", user: "Invoice FA-2026-0042, 10 000 KAS." };
 const seed = RiskAssessment.parse({ ...assessmentJson, decision: "refuse", score: 40 });
 
+/** OpenAI and Mistral carry an answer the same way. */
+function completion(answer: unknown) {
+  return {
+    ...chatCompletion(JSON.stringify(answer)),
+    usage: { prompt_tokens: 10_000, completion_tokens: 800 },
+  };
+}
+
 /**
  * One row per provider behind AI_PROVIDER: its `.env`, its API's way of carrying an answer for
  * 10 000 prompt tokens and 800 billed output tokens, and what that costs at its list price.
@@ -37,11 +45,14 @@ const PROVIDERS = [
   {
     env: { AI_PROVIDER: "openai", AI_MODEL: "gpt-6.1-terra", OPENAI_API_KEY: API_KEY },
     keyName: "OPENAI_API_KEY",
-    carry: (answer: unknown) => ({
-      ...chatCompletion(JSON.stringify(answer)),
-      usage: { prompt_tokens: 10_000, completion_tokens: 800 },
-    }),
+    carry: completion,
     costMicroUsd: 14_000,
+  },
+  {
+    env: { AI_PROVIDER: "mistral", AI_MODEL: "mistral-small-2603", MISTRAL_API_KEY: API_KEY },
+    keyName: "MISTRAL_API_KEY",
+    carry: completion,
+    costMicroUsd: 1_980,
   },
 ];
 

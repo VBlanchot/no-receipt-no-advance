@@ -25,6 +25,12 @@ const HOSTED = [
     keyName: "OPENAI_API_KEY",
     header: { authorization: `Bearer ${API_KEY}` },
   },
+  {
+    provider: "mistral",
+    model: "mistral-small-2603",
+    keyName: "MISTRAL_API_KEY",
+    header: { authorization: `Bearer ${API_KEY}` },
+  },
 ];
 
 /** A fetch that must never be reached: building a provider sends nothing. */
@@ -54,7 +60,7 @@ describe("providerFromEnv", () => {
     });
   });
 
-  it.each(["mistral", "ollama"])(
+  it.each(["ollama"])(
     "refuses %s, which has no adapter, instead of silently answering from the seed",
     (provider) => {
       const env = loadEnv({ AI_PROVIDER: provider, AI_MODEL: "some-model" });

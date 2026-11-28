@@ -1,6 +1,7 @@
 import { anthropicProvider } from "@/agents/providers/anthropic";
 import { googleProvider } from "@/agents/providers/google";
 import type { KeyedAccess } from "@/agents/providers/json-api";
+import { mistralProvider } from "@/agents/providers/mistral";
 import { openaiProvider } from "@/agents/providers/openai";
 import type { ProviderAdapter } from "@/agents/providers/provider";
 import type { Env } from "@/infrastructure/config/env";
@@ -49,6 +50,7 @@ const ADAPTERS: Partial<Record<AiProvider, AdapterFactory>> = {
   anthropic: keyed("ANTHROPIC_API_KEY", anthropicProvider),
   google: keyed("GOOGLE_API_KEY", googleProvider),
   openai: keyed("OPENAI_API_KEY", openaiProvider),
+  mistral: keyed("MISTRAL_API_KEY", mistralProvider),
 };
 
 /**
