@@ -12,6 +12,11 @@ const envSchema = z.object({
     .string()
     .regex(/^testnet-\d+$/, "Testnet only: mainnet and real funds are refused.")
     .default("testnet-10"),
+  /**
+   * The bearer token every API route requires. Optional so the app builds and the tests run with
+   * no secret; while it is unset, apiHandler refuses every request instead of running open.
+   */
+  API_TOKEN: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

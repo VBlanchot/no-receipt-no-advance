@@ -22,6 +22,12 @@ describe("loadEnv", () => {
     expect(() => loadEnv({ LEDGER: "ethereum" })).toThrow();
   });
 
+  it("has no API token unless one is set, so the API stays closed by default", () => {
+    expect(loadEnv({}).API_TOKEN).toBeUndefined();
+    expect(loadEnv({ API_TOKEN: "  " }).API_TOKEN).toBeUndefined();
+    expect(loadEnv({ API_TOKEN: "test-token" }).API_TOKEN).toBe("test-token");
+  });
+
   it("treats blank values as unset", () => {
     expect(loadEnv({ LEDGER: "  ", KASPA_NETWORK: "" })).toEqual({
       LEDGER: "mock",
