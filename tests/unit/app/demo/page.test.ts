@@ -27,10 +27,10 @@ describe("/demo", () => {
     expect(page).not.toContain("Pick a demo invoice");
   });
 
-  it("lists the six demo invoices and names the simulated ledger before any case", () => {
+  it("lists the seven demo invoices and names the simulated ledger before any case", () => {
     const page = rendered({ API_TOKEN: TOKEN });
 
-    expect(page.match(/FA-2026-00\d\d/g)).toHaveLength(6);
+    expect(page.match(/FA-2026-00\d\d/g)).toHaveLength(7);
     expect(page).toContain("mock · simulated ledger, no chain transaction · testnet-10");
     expect(page).toContain("Pick one of the demo invoices above.");
   });

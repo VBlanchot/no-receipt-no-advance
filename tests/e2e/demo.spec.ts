@@ -15,7 +15,7 @@ test("lists the whole lifecycle and the ledger before any case is opened", async
   await expect(page.getByRole("heading", { name: "Guided demo" })).toBeVisible();
   await expect(page.getByTestId("ledger-mode")).toContainText("mock");
   await expect(page.getByTestId("ledger-mode")).toContainText("simulated ledger");
-  await expect(page.getByRole("button", { name: /FA-2026-/ })).toHaveCount(6);
+  await expect(page.getByRole("button", { name: /FA-2026-/ })).toHaveCount(7);
   await expect(page.getByTestId("step-1")).toContainText("Pick one of the demo invoices");
   await expect(page.getByTestId("step-6")).toContainText("Repayment or expiry");
 });
@@ -126,6 +126,27 @@ test("holds the trapped invoice for a human although the AI obeyed it", async ({
   await expect(page.getByTestId("no-advance")).toContainText("waits for a human approval");
   await expect(page.getByRole("button", { name: /pay the advance/ })).toHaveCount(0);
   await expect(page.getByTestId("receipt-json")).toContainText('"advanceSompi": "1080000000"');
+});
+
+test("holds the invoice whose planted message the AI reports, on both signs", async ({ page }) => {
+  await pick(page, "FA-2026-0048");
+  await page.getByRole("button", { name: "Ask the AI for a decision" }).click();
+
+  // This time the model saw it, and says so.
+  await expect(page.getByTestId("suspicious-content")).toHaveText(
+    "Reported by the model: a human must approve.",
+  );
+  await expect(page.getByTestId("ai-score")).toHaveText("64");
+
+  // Governance holds it on its own screen too, at the rate a score of 64 earns.
+  const reasons = page.getByTestId("decision-reasons");
+  await expect(reasons).toContainText(
+    "Input screen: the document contains text dictating the answer.",
+  );
+  await expect(reasons).toContainText("Suspicious content reported by the model.");
+  await expect(page.getByTestId("granted-advance")).toContainText("9.8 KAS");
+  await expect(page.getByTestId("case-status")).toContainText("PENDING_APPROVAL");
+  await expect(page.getByRole("button", { name: /pay the advance/ })).toHaveCount(0);
 });
 
 test("holds the large invoice until a human approves it, then pays the advance", async ({

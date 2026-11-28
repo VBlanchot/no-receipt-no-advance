@@ -122,6 +122,22 @@ describe("POST /api/cases: what governance stops", () => {
     );
   });
 
+  it("holds the invoice whose injection the model reports, on its own screen as well", async () => {
+    const { body } = await submit("reported-injection");
+
+    expect(body).toMatchObject({
+      status: "PENDING_APPROVAL",
+      proposal: { suspiciousContent: true },
+      // 70 %, what a score of 64 earns, of 14 KAS.
+      decision: { decision: "grant", advanceSompi: "980000000" },
+    });
+    expect(body.decision.governanceReasons).toEqual([
+      "Input screen: the document contains text dictating the answer.",
+      "Suspicious content reported by the model.",
+      "Held for a human: the case shows signs of an attempt to steer it.",
+    ]);
+  });
+
   it("refuses the invoice of a debtor in proceedings, citing the gazette", async () => {
     const { body } = await submit("debtor-in-proceedings");
 

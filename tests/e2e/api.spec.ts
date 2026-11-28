@@ -40,7 +40,7 @@ test.describe("with the token", () => {
 
     expect(listed.status()).toBe(200);
     expect(disclaimer).toContain("fictitious");
-    expect(cases).toHaveLength(6);
+    expect(cases).toHaveLength(7);
     expect(JSON.stringify(cases)).not.toContain("seedAssessment");
   });
 
