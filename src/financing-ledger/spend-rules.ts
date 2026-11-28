@@ -61,9 +61,17 @@ const RULES: Record<Spend["kind"], Rule> = {
   },
 };
 
+/**
+ * Exported so the workflow can refuse an early expiry with a clear answer before asking the
+ * ledger, and does it with the very test the ledger applies, not a copy that could drift.
+ */
+export function isBeforeDeadline(escrow: Escrow, now: Date): boolean {
+  return now.getTime() < Date.parse(escrow.deadline);
+}
+
 function refusalOf(terms: Terms, spend: Spend): SpendRefusal | null {
   const rule = RULES[spend.kind];
-  if (rule.timeLocked && spend.now.getTime() < Date.parse(terms.escrow.deadline)) {
+  if (rule.timeLocked && isBeforeDeadline(terms.escrow, spend.now)) {
     return "before-deadline";
   }
   const payees = rule.payees(terms);

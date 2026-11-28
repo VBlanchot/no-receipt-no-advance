@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { Escrow } from "@/domain/entities";
-import { checkSpend, type Payment, type Spend } from "@/financing-ledger/spend-rules";
+import {
+  checkSpend,
+  isBeforeDeadline,
+  type Payment,
+  type Spend,
+} from "@/financing-ledger/spend-rules";
 
 import { escrowJson, SUPPLIER_ADDRESS } from "../../fixtures/batipro";
 
@@ -22,6 +27,16 @@ function refused(reason: string) {
 function check(kind: Spend["kind"], payments: Payment[], now = BEFORE_DEADLINE) {
   return checkSpend(escrow, FINANCIER_ADDRESS, { kind, payments, now });
 }
+
+describe("isBeforeDeadline", () => {
+  it("holds until the last millisecond before the deadline", () => {
+    expect(isBeforeDeadline(escrow, BEFORE_DEADLINE)).toBe(true);
+  });
+
+  it("stops at the deadline itself", () => {
+    expect(isBeforeDeadline(escrow, AT_DEADLINE)).toBe(false);
+  });
+});
 
 describe("checkSpend, advance", () => {
   it("accepts the escrow amount paid to the supplier of the escrow", () => {
