@@ -1,0 +1,159 @@
+import { z } from "zod";
+
+import { CaseStatus, Decision, DecisionSource, EscrowMode } from "@/domain/enums";
+
+const Text = z.string().min(1);
+
+/** SHA-256 digests and Kaspa transaction ids share one shape: 32 bytes in lower-case hex. */
+export const Hash32 = z.string().regex(/^[0-9a-f]{64}$/, "Expected 32 bytes in lower-case hex.");
+
+/** A SIREN names a legal entity and is public, so it may travel in clear (rule 4). */
+export const Siren = z.string().regex(/^\d{9}$/, "A SIREN is exactly 9 digits.");
+
+/** Rule 5 applied to data: no mainnet address can enter a case. The SDK checks the checksum. */
+export const TestnetAddress = z
+  .string()
+  .regex(/^kaspatest:[a-z0-9]+$/, "Kaspa testnet addresses only.");
+
+/** JSON and JCS (RFC 8785) cannot carry a bigint, so sompi travel as a canonical decimal string. */
+const SompiString = z.string().regex(/^(0|[1-9]\d*)$/, "Sompi are a canonical decimal string.");
+
+// Not z.coerce.bigint(): it would read "" as 0n, true as 1n, hex, and JS numbers that have already
+// lost sompi above 2^53. Only a bigint in memory or a decimal string is accepted.
+export const Sompi = z
+  .union([z.bigint(), SompiString.transform((digits) => BigInt(digits))])
+  .refine((sompi) => sompi > 0n, "An amount is strictly positive.");
+
+const Score = z.int().min(0).max(100);
+
+/** Rates and fees are whole basis points (1 bp = 0.01 %), so no ratio is ever a float. */
+export const Bps = z.int().min(0).max(10_000);
+
+/** (supplierSiren, number, debtorSiren) identifies an invoice: no second id to keep in sync. */
+export const Invoice = z.object({
+  number: Text,
+  supplierSiren: Siren,
+  debtorSiren: Siren,
+  supplierAddress: TestnetAddress,
+  amount: Sompi,
+  dueDate: z.iso.date(),
+});
+export type Invoice = z.infer<typeof Invoice>;
+
+/** The model output, a proposal only: governance caps the rate and sets the advance (rule 1). */
+export const RiskAssessment = z.object({
+  decision: Decision,
+  score: Score,
+  advanceRateBps: Bps,
+  reasons: z.array(Text),
+  findings: z.array(
+    z.object({
+      fact: Text,
+      sourceUrl: z.httpUrl(),
+      date: z.iso.date(),
+      severity: z.enum(["low", "medium", "high"]),
+    }),
+  ),
+  suspiciousContent: z.boolean(),
+});
+export type RiskAssessment = z.infer<typeof RiskAssessment>;
+
+/** Part of the hashed inputs of a receipt (inputHash), not of the receipt: it pins the sources. */
+export const ResearchTrace = z.object({
+  engine: z.literal("vane"),
+  mode: z.enum(["live", "cache"]),
+  sourcesHash: Hash32,
+  queriedAt: z.iso.datetime(),
+});
+export type ResearchTrace = z.infer<typeof ResearchTrace>;
+
+/**
+ * Strict at every level: an unknown field would be dropped before hashing, so a padded receipt
+ * would still verify. Every value is JSON-native, so the receipt can be canonicalised as it is.
+ * The first receipt of a case points to 32 zero bytes, so the binary commitment stays fixed-width.
+ */
+export const DecisionReceipt = z.strictObject({
+  schema: z.literal("nrna/1"),
+  caseId: Text,
+  seq: z.int().min(0),
+  prevReceiptHash: Hash32,
+  timestamp: z.iso.datetime(),
+  clientRef: z.string().regex(/^hmac:[0-9a-f]{64}$/, "The client is referenced by HMAC only."),
+  inputHash: Hash32,
+  model: z.strictObject({ provider: Text, name: Text, promptHash: Hash32, policyHash: Hash32 }),
+  source: DecisionSource,
+  usage: z.strictObject({
+    inputTokens: z.int().min(0),
+    outputTokens: z.int().min(0),
+    costMicroUsd: z.int().min(0),
+  }),
+  output: z.strictObject({
+    decision: Decision,
+    score: Score,
+    advanceSompi: SompiString,
+    supplierAddress: TestnetAddress,
+    reasons: z.array(Text),
+  }),
+});
+export type DecisionReceipt = z.infer<typeof DecisionReceipt>;
+
+/**
+ * Carries the amount, the destination and the deadline so a ledger can rebuild the spending
+ * conditions from the escrow alone. The deadline is a UTC instant: each ledger maps it to its own
+ * lock-time unit.
+ */
+export const Escrow = z.object({
+  mode: EscrowMode,
+  address: TestnetAddress,
+  lockTxid: Hash32,
+  amount: Sompi,
+  supplierAddress: TestnetAddress,
+  deadline: z.iso.datetime(),
+});
+export type Escrow = z.infer<typeof Escrow>;
+
+/** 16 random bytes: what keeps an inputHash over public data from being guessed. */
+export const Salt = z.string().regex(/^[0-9a-f]{32}$/, "A salt is 16 bytes in lower-case hex.");
+
+/**
+ * What inputHash covers besides the invoice. It stays off chain, with the case, so that /verify
+ * can recompute the hash. The document is kept as its hash only: its text may name people (rule 4).
+ */
+export const CaseInputs = z.object({
+  documentHash: Hash32,
+  research: ResearchTrace,
+  salt: Salt,
+});
+export type CaseInputs = z.infer<typeof CaseInputs>;
+
+export const FinancingCase = z.object({
+  id: Text,
+  invoice: Invoice,
+  status: CaseStatus,
+  /** The decision in force: the only receipt funds may be locked or released on. */
+  receipt: DecisionReceipt.optional(),
+  /**
+   * The receipts it replaced, oldest first. A human decision chains a new receipt and never edits
+   * one, so with `receipt` this is the whole chain of the case.
+   */
+  previousReceipts: z.array(DecisionReceipt).default([]),
+  inputs: CaseInputs.optional(),
+  /**
+   * What the model proposed, as it came, before governance: the receipt only holds what was
+   * decided. Kept off chain so a case can show the proposal next to the cap, and what it cited.
+   */
+  proposal: RiskAssessment.optional(),
+  escrow: Escrow.optional(),
+  /**
+   * How governance split what the debtor paid. The repayment transaction need not show it (on
+   * Kaspa only the supplier's balance moves), so a repaid case keeps it to say who received what.
+   * The supplier's balance is zero when the debtor paid exactly what the financier was owed.
+   */
+  repayment: z.object({ financierSompi: Sompi, supplierSompi: z.bigint().min(0n) }).optional(),
+  txids: z.object({
+    advance: Hash32.optional(),
+    repayment: Hash32.optional(),
+    expiry: Hash32.optional(),
+  }),
+});
+export type FinancingCase = z.infer<typeof FinancingCase>;

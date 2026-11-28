@@ -1,0 +1,31 @@
+{
+  "schema": "nrna/1",
+  "caseId": "case-fc453f4cfb7b1621",
+  "seq": 1,
+  "prevReceiptHash": "0000000000000000000000000000000000000000000000000000000000000000",
+  "timestamp": "2026-11-28T13:45:26.842Z",
+  "clientRef": "hmac:f8f92b9735cce780e0b3976313dd701a3559c911a3bea2cd7d1ef3e99dd510a1",
+  "inputHash": "f7c0dbd25cde7455db64249f6c632001f66836adfabb88104454bf511b81f78f",
+  "model": {
+    "provider": "seed",
+    "name": "seed",
+    "promptHash": "18b42b3109c3babfd287aedd8d55f32d1efff4e09b1ae4d6dc112a1fb497ff74",
+    "policyHash": "2ce7c758615e8aa0805ce483c9137b7afc8fac75137a522d44579a0cd5ddb2a4"
+  },
+  "source": "seed",
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "costMicroUsd": 0
+  },
+  "output": {
+    "decision": "grant",
+    "score": 82,
+    "advanceSompi": "900000000",
+    "supplierAddress": "kaspatest:qpfr6wyqamu5u7rfrp43700f72chrxq57fjauylwc6650jhftk32ql69ad7tt",
+    "reasons": [
+      "The debtor is an active large company in the public register.",
+      "The document is consistent with the declared invoice."
+    ]
+  }
+}
