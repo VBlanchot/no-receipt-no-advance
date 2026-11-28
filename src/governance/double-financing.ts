@@ -40,4 +40,13 @@ export class InvoiceRegistry {
     this.#ids.add(id);
     return id;
   }
+
+  /**
+   * For a registration whose case never opened (the risk model was unreachable): without this, a
+   * passing outage would lock an honest invoice out for good. An invoice that got a decision,
+   * even a refusal, is never released: it cannot be submitted again to draw a better answer.
+   */
+  release(id: string): void {
+    this.#ids.delete(id);
+  }
 }

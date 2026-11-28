@@ -108,6 +108,26 @@ describe("InvoiceRegistry", () => {
     expect(() => registry.register(invoice())).toThrow(DOUBLE_FINANCING);
   });
 
+  it("accepts again an invoice that was released because its case never opened", () => {
+    const registry = new InvoiceRegistry();
+    const id = registry.register(invoice());
+
+    registry.release(id);
+
+    expect(registry.register(invoice())).toBe(id);
+    expect(() => registry.register(invoice())).toThrow(DOUBLE_FINANCING);
+  });
+
+  it("releases one invoice only", () => {
+    const registry = new InvoiceRegistry();
+    registry.register(invoice());
+    const other = registry.register(invoice({ number: "FA-2026-0043" }));
+
+    registry.release(other);
+
+    expect(() => registry.register(invoice())).toThrow(DOUBLE_FINANCING);
+  });
+
   it("shares nothing between two registries", () => {
     new InvoiceRegistry().register(invoice());
 
