@@ -97,3 +97,19 @@ export async function openDatabase(env: DatabaseEnv): Promise<Database> {
   await migrate(database);
   return database;
 }
+
+/**
+ * Empties every table but the record of migrations, so the demo starts again from a clean state
+ * on a local file as on Turso. Newest table first: a receipt goes before the case it belongs to.
+ */
+export async function resetDatabase(database: Database): Promise<void> {
+  const { rows } = await database.execute(
+    `SELECT name FROM sqlite_master
+      WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'schema_migrations'
+      ORDER BY rowid DESC`,
+  );
+  await database.batch(
+    rows.map(({ name }) => `DELETE FROM "${String(name)}"`),
+    "write",
+  );
+}

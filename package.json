@@ -25,6 +25,7 @@
     "keygen": "node scripts/keygen.mjs",
     "research:warm": "node --env-file-if-exists=.env scripts/warm-research.mjs",
     "compare:models": "node --env-file-if-exists=.env scripts/compare-models.mjs",
+    "db:reset": "node --env-file-if-exists=.env scripts/db-reset.mjs",
     "prepare": "husky"
   },
   "lint-staged": {

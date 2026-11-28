@@ -348,6 +348,7 @@ until the chain is past the deadline.
 | `npm run keygen`         | Print a throwaway testnet keypair as JSON (needs `sdk:fetch` first)                   |
 | `npm run research:warm`  | Cache the demo companies' research (official registers, then a local Vane)            |
 | `npm run compare:models` | Replay the demo cases on every model that has a key; write the measured table         |
+| `npm run db:reset`       | Empty the database `DATABASE_URL` names (the local file by default): a clean demo     |
 | `npm run prepare`        | Install the git hooks (husky); runs by itself after `npm install`                     |
 
 ## 🧱 Stack
