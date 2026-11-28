@@ -1,6 +1,6 @@
 // The guided demo as a visitor walks it, in a real browser, on the offline mock ledger. Each demo
-// invoice can be financed once per server, so every spec file keeps to its own demo cases: this
-// one uses "nominal", "trapped" and "debtor-in-proceedings".
+// invoice can be financed once per server, so this file has a server of its own
+// (playwright.config.ts) and each test walks another invoice.
 import { expect, type Page, test } from "@playwright/test";
 
 /** Picks a demo invoice by the number written on its card. */

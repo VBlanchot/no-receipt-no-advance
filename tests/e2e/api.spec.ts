@@ -1,6 +1,6 @@
 // The API as Next.js really serves it: routing, dynamic segments, authentication and JSON, on the
-// offline mock ledger. Each demo invoice can be financed once per server, so every spec file
-// keeps to its own demo cases: this one uses "fake-supplier" and "large".
+// offline mock ledger. Each demo invoice can be financed once per server: of the spec files on
+// the shared server (playwright.config.ts), this is the only one that submits any.
 import { expect, test } from "@playwright/test";
 
 import { E2E_API_TOKEN } from "./api-token";

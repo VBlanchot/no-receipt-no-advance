@@ -321,7 +321,7 @@ until the chain is past the deadline.
 | `npm run typecheck`      | TypeScript, without emitting                                                          |
 | `npm test`               | Unit and integration tests (Vitest)                                                   |
 | `npm run test:coverage`  | The same tests with the coverage thresholds (80 % lines and functions, 70 % branches) |
-| `npm run test:e2e`       | End-to-end tests (Playwright), on the mock ledger and port 3100                       |
+| `npm run test:e2e`       | End-to-end tests (Playwright) on the production build, mock ledger, ports from 3100   |
 | `npm run dup`            | Copy-paste detection (jscpd)                                                          |
 | `npm run deadcode`       | Unused files, exports and dependencies (knip)                                         |
 | `npm run quality`        | Quality gate: format, lint, types, duplication, dead code, tests with coverage        |
