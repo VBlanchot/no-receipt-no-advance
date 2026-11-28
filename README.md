@@ -78,7 +78,7 @@ The invariants live in code, never in a prompt:
 | A decision anyone can find again                                | A 36-byte transaction payload, `AIA1` + hash, read back from a public indexer                                                                       |
 | One invoice never waits for another                             | Each escrow is its own coin (UTXO) at its own address                                                                                               |
 
-✅ **Proven on testnet-10** (kaspad 2.1.0): two runs, with every id and every refusal recorded in
+✅ **Proven on testnet-10** (kaspad 2.1.0): two scripted runs and one run of the guided demo, with every id and every refusal recorded in
 [`docs/proofs.md`](docs/proofs.md).
 
 - **The rule, on a stand-in commitment.** Funds locked in the covenant by
@@ -106,6 +106,15 @@ The invariants live in code, never in a prompt:
   accepted after it in
   [`003e8d43…`](https://api-tn10.kaspa.org/transactions/003e8d432ae950b563f9bbf5bdac08bf1874bcb3f4111d23719073d7e6e89ade?inputs=true&outputs=true&resolve_previous_outpoints=light):
   the whole advance, back to the financier.
+- **The guided demo, by hand.** The `/demo` page of a local server on the Kaspa ledger walked the
+  nominal invoice once: lock
+  [`3e32f8d9…`](https://api-tn10.kaspa.org/transactions/3e32f8d900e3d60fbf50f8b466441822b9dd25cbea3b51d8f084b5610b66df2f?inputs=true&outputs=true&resolve_previous_outpoints=light),
+  advance through the covenant
+  [`75e5643b…`](https://api-tn10.kaspa.org/transactions/75e5643b92f7f4043f378280829deabf2cd2b8099c1aae440e228a5e0427eca5?inputs=true&outputs=true&resolve_previous_outpoints=light),
+  repayment of the supplier's balance
+  [`77e2e10d…`](https://api-tn10.kaspa.org/transactions/77e2e10dbbd2d56c720335d8475c62551f9f7792f746aa587267d9d85e35dcc2?inputs=true&outputs=true&resolve_previous_outpoints=light).
+  [Its receipt](docs/proofs/tn10-demo-receipt.json), pasted into `/verify`, passed the eight
+  checks against the public indexer; with one character changed, five of them failed.
 
 What these runs do not cover, as [ADR 0001](docs/adr/0001-covenant-vs-payload.md) and
 [ADR 0002](docs/adr/0002-kaspa-ledger-on-chain.md) record:
@@ -115,12 +124,13 @@ What these runs do not cover, as [ADR 0001](docs/adr/0001-covenant-vs-payload.md
 - **The script does not read a receipt.** It commits to 32 bytes: a forged receipt is stopped by
   the ledger, which cannot rebuild the address, not by the node. The script does not bind the
   payload either.
-- **The repayment has not run on testnet-10,** and no script enforces its split.
+- **No script enforces the repayment split.** The one repayment that ran on testnet-10 is an
+  ordinary payment from the financier's wallet; the debtor is not on chain.
 - **The workflow's own expiry has not run on Kaspa.** The run called `expire` on the ledger with a
   deadline a few minutes ahead. The early refund was refused on its lock time; a refund lying
   about its lock time was not submitted.
-- **The guided demo page has not been exercised on the Kaspa ledger:** the end-to-end tests run
-  on the mock ledger.
+- **No automated test runs the pages on the Kaspa ledger.** The guided demo ran there once, by
+  hand; the end-to-end tests run on the mock ledger.
 
 ## 🚀 Quick start
 
@@ -135,6 +145,9 @@ cp .env.example .env
 # request without it.
 npm run dev          # → http://localhost:3000
 ```
+
+`npm run typecheck`, `npm run build`, `npm test` and `npm run quality` also need the pinned Kaspa
+WASM SDK: run `npm run sdk:fetch` once (a download, SHA-256 verified).
 
 - **[`/demo`](http://localhost:3000/demo)** walks one of five demo invoices through its six steps:
   invoice, AI proposal, governance, receipt, advance, repayment or expiry. The ledger, the escrow
@@ -184,9 +197,9 @@ npm run dev          # → http://localhost:3000
 ```
 
 Every advance then locks and spends real testnet coins from that key, and a repayment sends the
-supplier its balance from the same wallet. **The guided demo page has not been exercised on the
-Kaspa ledger in an automated test:** the end-to-end tests run the pages on the mock ledger. What
-ran on testnet-10 is the workflow and the ledger, driven by the scripts above. The same ledger is
+supplier its balance from the same wallet. **The guided demo page ran on the Kaspa ledger once, by
+hand, not in an automated test:** the end-to-end tests run the pages on the mock ledger. The
+scripts above drive the same workflow and ledger on testnet-10. The same ledger is
 also tested offline, with the real SDK against a node held in memory
 ([`kaspa-ledger-flow.test.ts`](tests/integration/kaspa-ledger-flow.test.ts)).
 
@@ -271,7 +284,8 @@ Every step above runs on the mock ledger. The end-to-end tests walk them up to t
 [unit tests of the mock ledger](tests/unit/financing-ledger/mock/mock-ledger.test.ts).
 
 On the Kaspa ledger, the lock, the advance and the return of locked funds after the deadline ran
-on testnet-10 ([`docs/proofs.md`](docs/proofs.md)); the repayment did not. The last two steps
+on testnet-10, and one repayment was sent from the demo page
+([`docs/proofs.md`](docs/proofs.md)). The last two steps
 differ there, as [ADR 0002](docs/adr/0002-kaspa-ledger-on-chain.md) records. The debtor pays the
 financier off chain and the financier's wallet sends the supplier its balance, with no script
 enforcing the split. The expiry spends the refund branch of the script, and the node refuses it
