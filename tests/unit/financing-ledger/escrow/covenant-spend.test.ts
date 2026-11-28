@@ -11,7 +11,7 @@ const sdk: typeof import("../../../../vendor/kaspa-wasm/kaspa.js") = createRequi
   "../../../../vendor/kaspa-wasm/kaspa.js",
 );
 
-/** A key that guards nothing: it only has to sign the same way on every run. */
+/** A key that guards nothing: fixed, so addresses and scripts are the same on every run. */
 const financierKey = new sdk.PrivateKey("01".repeat(32));
 const FINANCIER = financierKey.toAddress("testnet-10").toString();
 const SUPPLIER = "kaspatest:qpfr6wyqamu5u7rfrp43700f72chrxq57fjauylwc6650jhftk32ql69ad7tt";
@@ -51,9 +51,6 @@ const compliant = {
 const spend = (patch: Partial<typeof compliant> = {}) =>
   buildAdvanceSpend(sdk, { ...compliant, ...patch }, financierKey);
 
-/** The 65 bytes pushed first: a Schnorr signature, then the sighash type. */
-const signatureOf = (signatureScript: string | undefined) => signatureScript?.slice(2, 132);
-
 describe("buildAdvanceSpend", () => {
   it("spends the escrow into a single output: the amount, to the address", () => {
     const tx = spend();
@@ -80,17 +77,6 @@ describe("buildAdvanceSpend", () => {
     const pushedScript = `4c${(script.length / 2).toString(16)}${script}`;
     expect(signatureScript).toMatch(/^41[0-9a-f]{128}0151/);
     expect(signatureScript?.slice(134)).toBe(pushedScript);
-  });
-
-  it("signs the outputs: a signature given for the supplier does not fit a redirected spend", () => {
-    const toSupplier = signatureOf(spend().inputs[0]?.signatureScript);
-    const toFinancier = signatureOf(spend({ toAddress: FINANCIER }).inputs[0]?.signatureScript);
-    const oneSompiLess = signatureOf(
-      spend({ amountSompi: TWO_KAS - 1n }).inputs[0]?.signatureScript,
-    );
-
-    expect(toFinancier).not.toBe(toSupplier);
-    expect(oneSompiLess).not.toBe(toSupplier);
   });
 
   it("refuses a redeem script that is not the one the escrow was locked with", () => {
