@@ -24,7 +24,6 @@
 //   export class PrivateKey { constructor(key: string); }
 //   export class Transaction { readonly id: string; }
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { registerHooks } from "node:module";
 import { dirname } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -36,14 +35,11 @@ import {
   offlineChain,
   readAccepted,
 } from "./proof/chain.mjs";
-import {
-  assertOutsideRepository,
-  loadFinancierKey,
-} from "../src/financing-ledger/kaspa/financier-key.ts";
 import { withSection } from "./flow/report.mjs";
 import { parseProofOptions } from "./proof/inputs.mjs";
 import { renderProofs } from "./proof/report.mjs";
 import { proofFailures } from "./proof/verdict.mjs";
+import "./src-alias.mjs";
 
 const REPOSITORY = fileURLToPath(new URL("../", import.meta.url));
 const PROOFS_FILE = fileURLToPath(new URL("../docs/proofs.md", import.meta.url));
@@ -59,20 +55,12 @@ const LOCKED_SOMPI = ADVANCE_SOMPI + FEE_MARGIN_SOMPI;
 const REFUND_DELAY_DAA = 36_000n;
 const pause = () => wait(1000);
 
-// Modules of src/ import each other through the "@/" alias of tsconfig.json, which Node does not
-// know. Node strips their types on its own; this only tells it where "@/" is.
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    const target = specifier.startsWith("@/")
-      ? new URL(`../src/${specifier.slice(2)}.ts`, import.meta.url).href
-      : specifier;
-    return nextResolve(target, context);
-  },
-});
 // The vendored Node.js build is CommonJS, so the whole SDK is its default export.
 const { default: sdk } = await import("../vendor/kaspa-wasm/kaspa.js");
 const { buildAdvanceCovenant } = await import("../src/financing-ledger/escrow/covenant-script.ts");
 const { buildAdvanceSpend } = await import("../src/financing-ledger/escrow/covenant-spend.ts");
+const { assertOutsideRepository, loadFinancierKey } =
+  await import("../src/financing-ledger/kaspa/financier-key.ts");
 const { encodeAnchorPayload } = await import("../src/financing-ledger/protocol.ts");
 const { sha256Hex } = await import("../src/financing-ledger/receipt.ts");
 

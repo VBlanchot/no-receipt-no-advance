@@ -19,12 +19,12 @@
 //   export class PrivateKey { constructor(key: string);
 //     toAddress(network: NetworkType | NetworkId | string): Address; }
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { registerHooks } from "node:module";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 import { parseFlowOptions } from "./flow/options.mjs";
 import { NETWORK, offlineChain } from "./proof/chain.mjs";
+import "./src-alias.mjs";
 
 const REPOSITORY = fileURLToPath(new URL("../", import.meta.url));
 const DOCS = new URL("../docs/", import.meta.url);
@@ -42,16 +42,6 @@ const options = parseFlowOptions(process.argv.slice(2));
 /** A dry run's chain takes everything, so it must not be read as a node's acceptance. */
 const TAKEN = options.submit ? "ACCEPTED" : "BUILT, NOT SUBMITTED";
 
-// Modules of src/ import each other through the "@/" alias of tsconfig.json, which Node does not
-// know. Node strips their types on its own; this only tells it where "@/" is.
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    const target = specifier.startsWith("@/")
-      ? new URL(`../src/${specifier.slice(2)}.ts`, import.meta.url).href
-      : specifier;
-    return nextResolve(target, context);
-  },
-});
 // The vendored Node.js build is CommonJS, so the whole SDK is its default export.
 const { default: sdk } = await import("../vendor/kaspa-wasm/kaspa.js");
 const { connectKaspa } = await import("../src/financing-ledger/kaspa/client.ts");

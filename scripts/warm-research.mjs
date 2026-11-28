@@ -2,7 +2,7 @@
 // the demo shows sourced facts at once instead of waiting minutes for a web search. This script is
 // the only place of the repository that reaches the research sources for real: the tests replay
 // captured replies. A company whose research is less than 24 hours old is left as it is.
-import { registerHooks } from "node:module";
+import "./src-alias.mjs";
 
 /** Public legal entities: the supplier, a sound debtor, and a debtor under collective proceedings. */
 const DEMO_COMPANIES = [
@@ -10,17 +10,6 @@ const DEMO_COMPANIES = [
   ["552037806", "VINCI"],
   ["345086177", "CAMAIEU INTERNATIONAL"],
 ];
-
-// The sources import each other through the "@/" alias of tsconfig.json, which Node does not read.
-const SRC = new URL("../src/", import.meta.url);
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    const target = specifier.startsWith("@/")
-      ? new URL(`${specifier.slice(2)}.ts`, SRC).href
-      : specifier;
-    return nextResolve(target, context);
-  },
-});
 
 const { fileCache } = await import("../src/agents/research/research-cache.ts");
 const { researchCompany } = await import("../src/agents/research/research.ts");

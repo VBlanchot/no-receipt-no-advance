@@ -1,9 +1,6 @@
 /**
  * The financier's key, read from the file `npm run keygen` prints. The file lives outside the
  * repository and its content never appears in a message: it holds a private key.
- *
- * No "@/" import here: the proof script loads this file with plain Node, which does not know the
- * alias.
  */
 import { isAbsolute, relative, resolve, sep } from "node:path";
 
