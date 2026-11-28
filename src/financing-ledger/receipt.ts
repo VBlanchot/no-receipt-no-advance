@@ -2,10 +2,9 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 
 import canonicalize from "canonicalize";
 
-import { DecisionReceipt } from "@/domain/entities";
+import { DecisionReceipt, Salt } from "@/domain/entities";
 
 const SALT_BYTES = 16;
-const SALT_HEX = /^[0-9a-f]{32}$/;
 // Buffer.from(text, "hex") stops silently at the first invalid character, which would commit to
 // a truncated script: the shape is checked before decoding.
 const BYTES_HEX = /^(?:[0-9a-f]{2})+$/;
@@ -52,7 +51,7 @@ export function newSalt(random: (size: number) => Uint8Array = randomBytes): str
  * off chain, with the case.
  */
 export function hashInputs(inputs: unknown, salt: string): string {
-  if (!SALT_HEX.test(salt)) {
+  if (!Salt.safeParse(salt).success) {
     throw new Error(`The salt must be ${SALT_BYTES} bytes in lower-case hex.`);
   }
   return sha256Hex(Buffer.concat([Buffer.from(canonicalJson(inputs)), Buffer.from(salt, "hex")]));

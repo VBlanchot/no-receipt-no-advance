@@ -112,11 +112,32 @@ export const Escrow = z.object({
 });
 export type Escrow = z.infer<typeof Escrow>;
 
+/** 16 random bytes: what keeps an inputHash over public data from being guessed. */
+export const Salt = z.string().regex(/^[0-9a-f]{32}$/, "A salt is 16 bytes in lower-case hex.");
+
+/**
+ * What inputHash covers besides the invoice. It stays off chain, with the case, so that /verify
+ * can recompute the hash. The document is kept as its hash only: its text may name people (rule 4).
+ */
+export const CaseInputs = z.object({
+  documentHash: Hash32,
+  research: ResearchTrace,
+  salt: Salt,
+});
+export type CaseInputs = z.infer<typeof CaseInputs>;
+
 export const FinancingCase = z.object({
   id: Text,
   invoice: Invoice,
   status: CaseStatus,
+  /** The decision in force: the only receipt funds may be locked or released on. */
   receipt: DecisionReceipt.optional(),
+  /**
+   * The receipts it replaced, oldest first. A human decision chains a new receipt and never edits
+   * one, so with `receipt` this is the whole chain of the case.
+   */
+  previousReceipts: z.array(DecisionReceipt).default([]),
+  inputs: CaseInputs.optional(),
   escrow: Escrow.optional(),
   txids: z.object({
     advance: Hash32.optional(),

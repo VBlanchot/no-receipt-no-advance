@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  CaseInputs,
   DecisionReceipt,
   Escrow,
   FinancingCase,
@@ -189,8 +190,30 @@ describe("Escrow", () => {
   );
 });
 
+describe("CaseInputs", () => {
+  const inputsJson = {
+    documentHash: "ef".repeat(32),
+    research: researchJson,
+    salt: "000102030405060708090a0b0c0d0e0f",
+  };
+
+  it("accepts the document hash, the research trace and the salt of a decision", () => {
+    expect(CaseInputs.parse(inputsJson)).toEqual(inputsJson);
+  });
+
+  it.each([
+    ["a salt shorter than 16 bytes", { salt: "00".repeat(15) }],
+    ["a salt that is not lower-case hex", { salt: "AB".repeat(16) }],
+    ["the document itself instead of its hash", { documentHash: "Invoice FA-2026-0042" }],
+    ["no research trace", { research: undefined }],
+  ])("refuses %s", (_label, patch) =>
+    expect(accepts(CaseInputs, { ...inputsJson, ...patch })).toBe(false),
+  );
+});
+
 describe("FinancingCase", () => {
   const scored = { id: "case-0001", invoice: invoiceJson, status: "SCORED", txids: {} };
+  const inputs = { documentHash: "ef".repeat(32), research: researchJson, salt: "00".repeat(16) };
 
   it("accepts a freshly scored case with no receipt, escrow or transaction yet", () => {
     expect(FinancingCase.parse(scored).invoice.amount).toBe(1_000_000_000_000n);
@@ -207,6 +230,30 @@ describe("FinancingCase", () => {
 
     expect(advanced.escrow?.mode).toBe("covenant");
     expect(advanced.txids.advance).toBe(TXID);
+  });
+
+  it("starts with no replaced receipt", () => {
+    expect(FinancingCase.parse(scored).previousReceipts).toEqual([]);
+  });
+
+  it("keeps the receipts a human decision replaced, and the inputs to recompute inputHash", () => {
+    const approved = FinancingCase.parse({
+      ...scored,
+      status: "APPROVED",
+      receipt: { ...receiptJson, seq: 2, prevReceiptHash: "ab".repeat(32) },
+      previousReceipts: [receiptJson],
+      inputs,
+    });
+
+    expect(approved.previousReceipts.map((receipt) => receipt.seq)).toEqual([1]);
+    expect(approved.receipt?.seq).toBe(2);
+    expect(approved.inputs).toEqual(inputs);
+  });
+
+  it("refuses a replaced receipt that is not a receipt", () => {
+    const padded = { ...receiptJson, note: "approved by phone" };
+
+    expect(accepts(FinancingCase, { ...scored, previousReceipts: [padded] })).toBe(false);
   });
 
   it("refuses a status outside the lifecycle", () => {
