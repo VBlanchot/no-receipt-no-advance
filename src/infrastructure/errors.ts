@@ -10,6 +10,24 @@ const HTTP_STATUS = {
   DOUBLE_FINANCING: 409,
   GOVERNANCE_REFUSED: 422,
   INTERNAL: 500,
+  // The codes of the Kaspa ledger (kaspa/kaspa-ledger.ts) and of its client (kaspa/client.ts).
+  // Their messages name public things only: addresses, transaction ids, amounts, a node's words.
+  /** Funds were asked on a receipt that records a refusal, or that is not the escrow's. */
+  RECEIPT_NOT_GRANTED: 422,
+  RECEIPT_MISMATCH: 422,
+  /** The node checked the transaction and refused it: for an escrow spend, the covenant spoke. */
+  REJECTED: 422,
+  /** The financier's wallet cannot pay that amount. */
+  PAYMENT_NOT_BUILT: 422,
+  /** The lock is not confirmed yet, or its coin is already spent: the state may still change. */
+  ESCROW_UNFUNDED: 409,
+  /** The active ledger does not do this operation at all, whatever the case. */
+  UNSUPPORTED: 501,
+  /** The indexer answered, with something that is not what was asked. */
+  MALFORMED_RESPONSE: 502,
+  /** No node or indexer could be reached, or the node cannot be written to yet. */
+  UNAVAILABLE: 503,
+  NODE_NOT_READY: 503,
 } as const;
 
 type ErrorCode = keyof typeof HTTP_STATUS;

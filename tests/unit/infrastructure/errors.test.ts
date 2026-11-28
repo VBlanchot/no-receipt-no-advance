@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { KaspaClientError } from "@/financing-ledger/kaspa/client";
+import { KaspaLedgerError } from "@/financing-ledger/kaspa/kaspa-ledger";
 import { DomainError, toHttpError } from "@/infrastructure/errors";
 
 const INTERNAL = { status: 500, code: "INTERNAL", message: "Internal error." };
@@ -49,6 +51,37 @@ describe("toHttpError", () => {
       status: 409,
       code: "INVALID_TRANSITION",
       message: "A refused case cannot be advanced.",
+    });
+  });
+
+  it.each([
+    ["RECEIPT_NOT_GRANTED", 422],
+    ["RECEIPT_MISMATCH", 422],
+    ["PAYMENT_NOT_BUILT", 422],
+    ["ESCROW_UNFUNDED", 409],
+    ["UNSUPPORTED", 501],
+  ] as const)("answers the Kaspa ledger refusal %s with the status %i", (code, status) => {
+    const refusal = new KaspaLedgerError(code, "The receipt records a refusal.");
+
+    expect(toHttpError(refusal)).toEqual({
+      status,
+      code,
+      message: "The receipt records a refusal.",
+    });
+  });
+
+  it.each([
+    ["REJECTED", 422],
+    ["MALFORMED_RESPONSE", 502],
+    ["UNAVAILABLE", 503],
+    ["NODE_NOT_READY", 503],
+  ] as const)("answers the Kaspa network failure %s with the status %i", (code, status) => {
+    const failure = new KaspaClientError(code, "Refused to write: the node is still syncing.");
+
+    expect(toHttpError(failure)).toEqual({
+      status,
+      code,
+      message: "Refused to write: the node is still syncing.",
     });
   });
 
