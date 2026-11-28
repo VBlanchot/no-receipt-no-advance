@@ -14,7 +14,7 @@ import { Hash32 } from "@/domain/entities";
 import type { Env } from "@/infrastructure/config/env";
 
 /** The indexer of testnet-10, the only network this project writes to (docs/proofs.md). */
-const INDEXER = "https://api-tn10.kaspa.org";
+export const INDEXER = "https://api-tn10.kaspa.org";
 const NOT_FOUND = 404;
 const ATTEMPTS = 4;
 /** Doubled after each failure: 0.5 s, 1 s, 2 s, so giving up adds 3.5 s of waiting at most. */

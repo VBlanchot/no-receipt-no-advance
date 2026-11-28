@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { CasePicker } from "@/app/demo/case-picker";
@@ -15,6 +14,7 @@ import { ReceiptStep } from "@/app/demo/steps/receipt-step";
 import { SettlementStep } from "@/app/demo/steps/settlement-step";
 import { Step } from "@/app/demo/ui";
 import { type Demo, useDemoCase } from "@/app/demo/use-demo-case";
+import { PageHeader } from "@/app/page-header";
 
 interface StepsProps {
   readonly chosen: DemoInvoice | undefined;
@@ -82,16 +82,10 @@ export function DemoFlow({ apiToken, ledger, network, catalogue }: DemoFlowProps
   const chosen = catalogue.cases.find(({ key }) => key === demo.picked);
   return (
     <main className="mx-auto max-w-5xl px-6 pb-24">
-      <header className="pt-10 pb-6">
-        <Link href="/" className="font-mono text-xs text-muted underline underline-offset-4">
-          No receipt, no advance
-        </Link>
-        <h1 className="mt-3 text-3xl font-bold">Guided demo</h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted">
-          One invoice, from the document to the repayment. The AI proposes, the code decides, and no
-          fund moves without the receipt of that decision.
-        </p>
-      </header>
+      <PageHeader title="Guided demo">
+        One invoice, from the document to the repayment. The AI proposes, the code decides, and no
+        fund moves without the receipt of that decision.
+      </PageHeader>
       <ModeBar ledger={ledger} network={network} view={demo.view} />
       <h2 className="mt-8 mb-3 text-xs tracking-widest text-muted uppercase">
         Pick a demo invoice
