@@ -4,7 +4,13 @@ import { Invoice, type RiskAssessment } from "@/domain/entities";
 export const Siren = Invoice.shape.supplierSiren;
 
 /**
+ * A fact with the severity its source suggests. It has the shape of a finding of the risk
+ * assessment, so the model can cite it as it is. The severity is a hint: no cap depends on it.
+ */
+export type Finding = RiskAssessment["findings"][number];
+
+/**
  * What a research source gives the risk agent: a statement, where it can be checked, and its date.
  * Sources never hand over raw text, so a page or a record cannot pass instructions to the model.
  */
-export type ResearchFact = Omit<RiskAssessment["findings"][number], "severity">;
+export type ResearchFact = Omit<Finding, "severity">;
