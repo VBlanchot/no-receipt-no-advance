@@ -5,6 +5,7 @@ import type { z } from "zod";
 import { sha256Hex } from "@/financing-ledger/receipt";
 import { loadEnv } from "@/infrastructure/config/env";
 import { DomainError, toHttpError } from "@/infrastructure/errors";
+import { toJson } from "@/infrastructure/json";
 import { createLogger } from "@/infrastructure/logger";
 import { runWithCorrelationId } from "@/infrastructure/request-context";
 
@@ -82,13 +83,6 @@ async function readInput(schemas: RouteSchemas, request: Request, context: Route
     params: schemas.params && parsePart(schemas.params, await context.params, "params"),
     body: schemas.body && parsePart(schemas.body, await readJson(request), "body"),
   };
-}
-
-/** JSON has no bigint: sompi leave as decimal strings, the spelling they have in a receipt. */
-function toJson(payload: object): string {
-  return JSON.stringify(payload, (_key, value: unknown) =>
-    typeof value === "bigint" ? value.toString() : value,
-  );
 }
 
 function jsonResponse(status: number, payload: object, correlationId: string): Response {

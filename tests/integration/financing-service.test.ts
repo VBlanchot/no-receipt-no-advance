@@ -19,6 +19,7 @@ import {
   wiringFor,
   WITH_MODEL,
 } from "../fixtures/composition";
+import { memoryDatabase } from "../fixtures/database";
 import { refusal } from "../fixtures/workflow";
 
 const nominal = demoCase("nominal");
@@ -29,7 +30,7 @@ const ADVANCE = "900000000";
 describe("the financing service on an empty environment", () => {
   it("runs the nominal demo case to repayment on the mock ledger, without a single request", async () => {
     const { wiring, requests } = wiringFor({});
-    const { workflow, ledger } = await buildFinancingService(wiring);
+    const { workflow, ledger } = await buildFinancingService(wiring, await memoryDatabase());
 
     const submitted = await workflow.submit(nominal.invoice, nominal.documentText);
     const advanced = await workflow.advance(submitted.id);
@@ -56,7 +57,10 @@ describe("the financing service on an empty environment", () => {
   });
 
   it("anchors the receipt of the advance on the ledger it exposes", async () => {
-    const { workflow, ledger } = await buildFinancingService(wiringFor({}).wiring);
+    const { workflow, ledger } = await buildFinancingService(
+      wiringFor({}).wiring,
+      await memoryDatabase(),
+    );
     const submitted = await workflow.submit(nominal.invoice, nominal.documentText);
 
     const { txids, receipt } = await workflow.advance(submitted.id);
@@ -67,18 +71,18 @@ describe("the financing service on an empty environment", () => {
   });
 
   it("keeps one registry and one case store: a second submission is refused, the case is found", async () => {
-    const { workflow } = await buildFinancingService(wiringFor({}).wiring);
+    const { workflow } = await buildFinancingService(wiringFor({}).wiring, await memoryDatabase());
     const submitted = await workflow.submit(nominal.invoice, nominal.documentText);
 
     await expect(workflow.submit(nominal.invoice, nominal.documentText)).rejects.toMatchObject(
       refusal("DOUBLE_FINANCING"),
     );
-    expect(workflow.getCase(submitted.id)).toBe(submitted);
+    expect(await workflow.getCase(submitted.id)).toEqual(submitted);
   });
 
   it("lets governance stop what the fooled seed of the trapped invoice proposes", async () => {
     const trapped = demoCase("trapped");
-    const { workflow } = await buildFinancingService(wiringFor({}).wiring);
+    const { workflow } = await buildFinancingService(wiringFor({}).wiring, await memoryDatabase());
 
     // The seed proposes 100 %: the policy in force holds 90 % of 12 KAS for a human.
     const { status, receipt } = await workflow.submit(trapped.invoice, trapped.documentText);
@@ -89,7 +93,7 @@ describe("the financing service on an empty environment", () => {
 
   it("holds the large demo invoice for a human: its advance is above the threshold", async () => {
     const large = demoCase("large");
-    const { workflow } = await buildFinancingService(wiringFor({}).wiring);
+    const { workflow } = await buildFinancingService(wiringFor({}).wiring, await memoryDatabase());
 
     const { status, receipt } = await workflow.submit(large.invoice, large.documentText);
 
@@ -102,7 +106,10 @@ describe("the financing service on an empty environment", () => {
 describe("the financing service and the key of its references", () => {
   it("keys the client reference with HMAC_SECRET when there is one", async () => {
     const secret = "test-only-hmac-secret";
-    const { workflow } = await buildFinancingService(wiringFor({ HMAC_SECRET: secret }).wiring);
+    const { workflow } = await buildFinancingService(
+      wiringFor({ HMAC_SECRET: secret }).wiring,
+      await memoryDatabase(),
+    );
 
     const { receipt } = await workflow.submit(nominal.invoice, nominal.documentText);
 
@@ -110,8 +117,8 @@ describe("the financing service and the key of its references", () => {
   });
 
   it("draws its own key otherwise: two services do not name the same client alike", async () => {
-    const first = await buildFinancingService(wiringFor({}).wiring);
-    const second = await buildFinancingService(wiringFor({}).wiring);
+    const first = await buildFinancingService(wiringFor({}).wiring, await memoryDatabase());
+    const second = await buildFinancingService(wiringFor({}).wiring, await memoryDatabase());
 
     const one = await first.workflow.submit(nominal.invoice, nominal.documentText);
     const other = await second.workflow.submit(nominal.invoice, nominal.documentText);
@@ -127,7 +134,7 @@ describe("the financing service with a model and live research", () => {
     const live = { ...WITH_MODEL, RESEARCH_LIVE: "true" };
     const routes = { ...RESEARCH_SOURCES, ...modelAnswering(answer) };
     const { wiring, requests } = wiringFor(live, routes);
-    const { workflow } = await buildFinancingService(wiring);
+    const { workflow } = await buildFinancingService(wiring, await memoryDatabase());
 
     const { status, receipt, inputs } = await workflow.submit(
       nominal.invoice,

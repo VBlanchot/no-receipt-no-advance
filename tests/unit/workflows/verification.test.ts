@@ -177,7 +177,7 @@ describe("checkReceipt against what its holder claims", () => {
 
 describe("checkReceipt on a receipt no funds stand behind", () => {
   it("confirms the hash of a decided case, and says no funds are locked yet", async () => {
-    const { workflow, records } = world();
+    const { workflow, records } = await world();
     const { receipt, id } = await workflow.submit(demoCase("nominal").invoice, DOCUMENT_TEXT);
 
     const checks = await checkReceipt(records, { receipt });
@@ -196,7 +196,7 @@ describe("checkReceipt on a receipt no funds stand behind", () => {
 
   it("only holds a receipt of an unknown case to the hash its holder was given", async () => {
     const { receipt } = await advancedCase();
-    const elsewhere = world().records;
+    const elsewhere = (await world()).records;
 
     const alone = await checkReceipt(elsewhere, { receipt });
     const withHash = await checkReceipt(elsewhere, { receipt, expectedHash: receiptHash(receipt) });
@@ -218,7 +218,7 @@ describe("checkReceipt on a receipt no funds stand behind", () => {
   it("still reads an nrna/1 receipt, issued before the reasons were split", async () => {
     const issued = DecisionReceipt.parse(receiptV1Json);
 
-    const checks = await checkReceipt(world().records, {
+    const checks = await checkReceipt((await world()).records, {
       receipt: receiptV1Json,
       expectedHash: receiptHash(issued),
     });
@@ -228,7 +228,7 @@ describe("checkReceipt on a receipt no funds stand behind", () => {
   });
 
   it("tells the receipt a human replaced from the one the funds were locked on", async () => {
-    const { workflow, records } = world();
+    const { workflow, records } = await world();
     const pending = await workflow.submit(demoCase("large").invoice, DOCUMENT_TEXT);
     await workflow.approve(pending.id, "the approver");
     const advanced = await workflow.advance(pending.id);

@@ -40,7 +40,7 @@ describe("verifyRequest", () => {
 
 describe("titleOf", () => {
   it("has a title in plain words for every check the API answers", async () => {
-    const answered = (await checkReceipt(world().records, { receipt: null })).map(
+    const answered = (await checkReceipt((await world()).records, { receipt: null })).map(
       ({ name }) => name,
     );
 

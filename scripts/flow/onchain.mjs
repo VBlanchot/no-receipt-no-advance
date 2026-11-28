@@ -141,7 +141,7 @@ export async function runAdvance(bench) {
   const ledger = probingLedger(bench, (recorded) => {
     refusals = recorded;
   });
-  const workflow = demoWorkflow(ledger, bench.now);
+  const workflow = await demoWorkflow(ledger, bench.now);
   const decided = await decideDemoCase(workflow, ADVANCE_CASE);
   const advanced = await workflow.advance(decided.id);
   const { invoice, receipt, txids } = advanced;
@@ -250,7 +250,7 @@ async function chainPast(bench, deadlineDaa) {
  */
 export async function runExpiry(bench) {
   const { ledger } = bench;
-  const decided = await decideDemoCase(demoWorkflow(ledger, bench.now), EXPIRY_CASE);
+  const decided = await decideDemoCase(await demoWorkflow(ledger, bench.now), EXPIRY_CASE);
   const { invoice, receipt } = decided;
   const deadline = firstDeadlineAt(
     (await bench.daaScore()) + REFUND_DELAY_DAA,

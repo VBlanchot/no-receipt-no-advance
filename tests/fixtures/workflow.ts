@@ -1,12 +1,14 @@
 // What every workflow test injects: a fake risk agent, a counted random source and a hand clock.
 import { RiskAssessment } from "@/domain/entities";
 import type { FinancingLedger } from "@/financing-ledger/types";
-import { InvoiceRegistry } from "@/governance/double-financing";
 import type { GovernancePolicy } from "@/governance/policy";
-import type { AssessRisk, DecidedCase, RiskOpinion } from "@/workflows/decision";
+import { SqlCaseStore } from "@/infrastructure/database/case-store";
+import { SqlInvoiceRegistry } from "@/infrastructure/database/invoice-registry";
+import type { AssessRisk, RiskOpinion } from "@/workflows/decision";
 import { FinancingWorkflow } from "@/workflows/financing";
 
 import { assessmentJson, researchFactsJson, researchJson } from "./batipro";
+import { memoryDatabase } from "./database";
 
 /** Test only: never a real key. */
 export const HMAC_SECRET = "test-only-hmac-secret";
@@ -64,18 +66,21 @@ interface Setup {
 }
 
 /** The composition root of a test: fresh registry, fresh store, nothing shared between tests. */
-export function buildWorkflow(setup: Setup) {
+export async function buildWorkflow(setup: Setup) {
   const { assess, agent } = fakeAgent(setup.assessment);
-  const cases = new Map<string, DecidedCase>();
+  const database = await memoryDatabase();
   const workflow = new FinancingWorkflow({
     ledger: setup.ledger,
     policy: setup.policy,
     assess,
-    registry: new InvoiceRegistry(),
-    cases,
+    registry: new SqlInvoiceRegistry(database),
+    cases: new SqlCaseStore(database),
     hmacSecret: HMAC_SECRET,
     now: setup.now,
     random: countedRandom(),
   });
-  return { workflow, cases, agent };
+  /** The ids of the cases the store holds, as a test checks what was opened. */
+  const storedCases = async () =>
+    (await database.execute("SELECT id FROM cases ORDER BY id")).rows.map(({ id }) => id);
+  return { workflow, storedCases, agent };
 }

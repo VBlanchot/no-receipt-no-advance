@@ -7,15 +7,16 @@ import { caseView } from "@/infrastructure/case-view";
 
 import { buildWorkflow, clockAt, DECIDED_AT, DOCUMENT_TEXT } from "../../fixtures/workflow";
 import { demoCase } from "../../fixtures/composition";
+import { memoryMockBook } from "../../fixtures/database";
 
 const policy = CURRENT_POLICY;
 const KASPA = { mode: "kaspa", escrowMode: "covenant" } as const;
 
 /** A workflow on the mock ledger whose model proposes what the test says. */
-function world(assessment = {}) {
+async function world(assessment = {}) {
   const clock = clockAt(DECIDED_AT);
-  const ledger = new MockLedger(clock.now);
-  const { workflow } = buildWorkflow({ ledger, policy, now: clock.now, assessment });
+  const ledger = new MockLedger(clock.now, await memoryMockBook());
+  const { workflow } = await buildWorkflow({ ledger, policy, now: clock.now, assessment });
   return { workflow, context: { ledger, policy } };
 }
 
@@ -24,7 +25,7 @@ const large = demoCase("large").invoice;
 
 describe("caseView", () => {
   it("shows the ledger and the escrow mode before any fund is locked", async () => {
-    const { workflow, context } = world();
+    const { workflow, context } = await world();
 
     const view = caseView(await workflow.submit(nominal, DOCUMENT_TEXT), context);
 
@@ -34,14 +35,14 @@ describe("caseView", () => {
   });
 
   it("names the ledger it is given, never a mode of its own", async () => {
-    const { workflow, context } = world();
+    const { workflow, context } = await world();
     const decided = await workflow.submit(nominal, DOCUMENT_TEXT);
 
     expect(caseView(decided, { ...context, ledger: KASPA }).ledger).toEqual(KASPA);
   });
 
   it("shows the source, the model, the usage and the cost of the decision", async () => {
-    const { workflow, context } = world();
+    const { workflow, context } = await world();
 
     const view = caseView(await workflow.submit(nominal, DOCUMENT_TEXT), context);
 
@@ -54,7 +55,7 @@ describe("caseView", () => {
   });
 
   it("shows the proposal next to the cap: 100 % asked, 90 % granted, and why", async () => {
-    const { workflow, context } = world({ advanceRateBps: 10_000 });
+    const { workflow, context } = await world({ advanceRateBps: 10_000 });
 
     const view = caseView(await workflow.submit(nominal, DOCUMENT_TEXT), context);
 
@@ -79,7 +80,7 @@ describe("caseView", () => {
   });
 
   it("names the usual address of the supplier of the case, and of no other supplier", async () => {
-    const { workflow, context } = world();
+    const { workflow, context } = await world();
     const paidElsewhere = demoCase("fake-supplier").invoice;
     const stranger = { ...nominal, supplierSiren: "100000009" };
 
@@ -93,7 +94,7 @@ describe("caseView", () => {
   });
 
   it("lists every receipt with its hash, oldest first, the decision in force last", async () => {
-    const { workflow, context } = world();
+    const { workflow, context } = await world();
     const pending = await workflow.submit(large, DOCUMENT_TEXT);
 
     const view = caseView(await workflow.approve(pending.id, "the approver"), context);
@@ -107,7 +108,7 @@ describe("caseView", () => {
   });
 
   it("keeps the cost of the model on a case a human then decided for free", async () => {
-    const { workflow, context } = world();
+    const { workflow, context } = await world();
     const pending = await workflow.submit(large, DOCUMENT_TEXT);
 
     const view = caseView(await workflow.approve(pending.id, "the approver"), context);
@@ -117,7 +118,7 @@ describe("caseView", () => {
   });
 
   it("shows the escrow and the transactions once the advance is paid", async () => {
-    const { workflow, context } = world();
+    const { workflow, context } = await world();
     const { id } = await workflow.submit(nominal, DOCUMENT_TEXT);
 
     const view = caseView(await workflow.advance(id), context);
@@ -127,7 +128,7 @@ describe("caseView", () => {
   });
 
   it("shows how the repayment was split, and nothing before the debtor paid", async () => {
-    const { workflow, context } = world();
+    const { workflow, context } = await world();
     const { id } = await workflow.submit(nominal, DOCUMENT_TEXT);
     const advanced = await workflow.advance(id);
 
@@ -139,7 +140,7 @@ describe("caseView", () => {
   });
 
   it("gives away neither the salt nor the document hash of the hashed inputs", async () => {
-    const { workflow, context } = world();
+    const { workflow, context } = await world();
     const decided = await workflow.submit(nominal, DOCUMENT_TEXT);
 
     const view = caseView(decided, context);

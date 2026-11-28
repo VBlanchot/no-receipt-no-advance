@@ -161,6 +161,12 @@ npm run dev          # → http://localhost:3000
 `npm run typecheck`, `npm run build`, `npm test` and `npm run quality` also need the pinned Kaspa
 WASM SDK: run `npm run sdk:fetch` once (a download, SHA-256 verified).
 
+**The data survives a restart.** Cases with their chain of receipts, the double-financing
+registry and the mock ledger's escrows are kept in a local SQLite file, `.data/proofpay.db`
+(git-ignored), through libSQL. `npm run db:reset` empties it for a clean demo. Set `DATABASE_URL`
+to a `libsql://` URL, and `DATABASE_AUTH_TOKEN`, to use a [Turso](https://turso.tech) database
+instead: the same schema, shared by every instance of an online deploy.
+
 - **[`/demo`](http://localhost:3000/demo)** walks one of seven demo invoices through its six steps:
   invoice, AI proposal, governance, receipt, advance, repayment or expiry. The ledger, the escrow
   mode, the decision source, the research mode and the AI cost stay on screen.
@@ -309,22 +315,22 @@ until the chain is past the deadline.
 
 ## 🛡️ Rules enforced in code
 
-| Rule                                 | Invariant                                                                                                | Mechanism                                                                                                                                                                          |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No receipt, no advance               | Funds are locked for a receipt only, at an address derived from it; a refusal locks nothing              | `lockFunds(receipt, deadline)` in [`types.ts`](src/financing-ledger/types.ts), `receiptCovenant` in [`receipt-covenant.ts`](src/financing-ledger/escrow/receipt-covenant.ts)       |
-| The advance follows the receipt      | Exactly the receipt amount, to the receipt's supplier, or the spend is refused                           | On Kaspa the script of [`covenant-script.ts`](src/financing-ledger/escrow/covenant-script.ts); on the mock `checkSpend` in [`spend-rules.ts`](src/financing-ledger/spend-rules.ts) |
-| No business rule in a prompt         | The model's rate is a proposal; the advance is computed from the policy and the rate the score earns     | `decideAdvance` in [`advance.ts`](src/governance/advance.ts); the rules are data in [`policy.ts`](src/governance/policy.ts), and their hash is in every receipt                    |
-| A recognised steer waits for a human | A screen hit, a model report, a rate above the cap or its score, or an invented citation holds the grant | [`input-screen.ts`](src/governance/input-screen.ts), [`injection-signals.ts`](src/governance/injection-signals.ts)                                                                 |
-| The model's words are claims         | A receipt keeps the model's reasons apart from governance's, which always state why                      | `CurrentReceipt` (`nrna/2`) in [`entities.ts`](src/domain/entities.ts)                                                                                                             |
-| Usual address, single financing      | An advance never leaves for an address the supplier is not known at; an invoice opens one case           | `supplierWhitelist` in [`policy.ts`](src/governance/policy.ts), `InvoiceRegistry` in [`double-financing.ts`](src/governance/double-financing.ts)                                   |
-| A human above the threshold          | A large advance, or a case with a sign of steering, waits for an approval that chains a new receipt      | [`advance.ts`](src/governance/advance.ts), `buildReceipt` and `assertChained` in [`receipt.ts`](src/financing-ledger/receipt.ts)                                                   |
-| No floating-point money              | Amounts are `bigint` sompi, decimal strings in JSON                                                      | `Sompi` in [`entities.ts`](src/domain/entities.ts); `parseFloat` is banned in [`eslint.config.mjs`](eslint.config.mjs)                                                             |
-| No API route without `apiHandler`    | Every route checks the bearer token, validates its input and answers one error format                    | [`api-handler.ts`](src/infrastructure/api-handler.ts), [`errors.ts`](src/infrastructure/errors.ts)                                                                                 |
-| No personal data in clear            | A receipt names a client by HMAC only, and its inputs by a salted hash                                   | `hmacRef` and `hashInputs` in [`receipt.ts`](src/financing-ledger/receipt.ts), the only module that hashes                                                                         |
-| Testnet only                         | A network that is not `testnet-N` stops the start; only `kaspatest:` addresses enter a case              | [`env.ts`](src/infrastructure/config/env.ts), `TestnetAddress` in [`entities.ts`](src/domain/entities.ts)                                                                          |
-| No secrets in the repo               | The financier's key is a file, refused when it sits inside the repository                                | `assertOutsideRepository` in [`financier-key.ts`](src/financing-ledger/kaspa/financier-key.ts); [`.env.example`](.env.example) lists every variable                                |
-| A fallback is never a covenant       | Each ledger declares its escrow mode, and every case answer and page shows it with the decision source   | `escrowMode` in [`types.ts`](src/financing-ledger/types.ts), [`case-view.ts`](src/infrastructure/case-view.ts), [`modes.ts`](src/app/demo/modes.ts)                                |
-| A receipt can be checked by anyone   | Eight named checks, each answered on its own, from the receipt alone to the ledger                       | `checkReceipt` in [`verification.ts`](src/workflows/verification.ts), shown by [`/verify`](src/app/verify/page.tsx)                                                                |
+| Rule                                 | Invariant                                                                                                                                   | Mechanism                                                                                                                                                                          |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No receipt, no advance               | Funds are locked for a receipt only, at an address derived from it; a refusal locks nothing                                                 | `lockFunds(receipt, deadline)` in [`types.ts`](src/financing-ledger/types.ts), `receiptCovenant` in [`receipt-covenant.ts`](src/financing-ledger/escrow/receipt-covenant.ts)       |
+| The advance follows the receipt      | Exactly the receipt amount, to the receipt's supplier, or the spend is refused                                                              | On Kaspa the script of [`covenant-script.ts`](src/financing-ledger/escrow/covenant-script.ts); on the mock `checkSpend` in [`spend-rules.ts`](src/financing-ledger/spend-rules.ts) |
+| No business rule in a prompt         | The model's rate is a proposal; the advance is computed from the policy and the rate the score earns                                        | `decideAdvance` in [`advance.ts`](src/governance/advance.ts); the rules are data in [`policy.ts`](src/governance/policy.ts), and their hash is in every receipt                    |
+| A recognised steer waits for a human | A screen hit, a model report, a rate above the cap or its score, or an invented citation holds the grant                                    | [`input-screen.ts`](src/governance/input-screen.ts), [`injection-signals.ts`](src/governance/injection-signals.ts)                                                                 |
+| The model's words are claims         | A receipt keeps the model's reasons apart from governance's, which always state why                                                         | `CurrentReceipt` (`nrna/2`) in [`entities.ts`](src/domain/entities.ts)                                                                                                             |
+| Usual address, single financing      | An advance never leaves for an address the supplier is not known at; an invoice opens one case, even after a restart or on another instance | `supplierWhitelist` in [`policy.ts`](src/governance/policy.ts), the primary key of [`invoice-registry.ts`](src/infrastructure/database/invoice-registry.ts)                        |
+| A human above the threshold          | A large advance, or a case with a sign of steering, waits for an approval that chains a new receipt                                         | [`advance.ts`](src/governance/advance.ts), `buildReceipt` and `assertChained` in [`receipt.ts`](src/financing-ledger/receipt.ts)                                                   |
+| No floating-point money              | Amounts are `bigint` sompi, decimal strings in JSON                                                                                         | `Sompi` in [`entities.ts`](src/domain/entities.ts); `parseFloat` is banned in [`eslint.config.mjs`](eslint.config.mjs)                                                             |
+| No API route without `apiHandler`    | Every route checks the bearer token, validates its input and answers one error format                                                       | [`api-handler.ts`](src/infrastructure/api-handler.ts), [`errors.ts`](src/infrastructure/errors.ts)                                                                                 |
+| No personal data in clear            | A receipt names a client by HMAC only, and its inputs by a salted hash                                                                      | `hmacRef` and `hashInputs` in [`receipt.ts`](src/financing-ledger/receipt.ts), the only module that hashes                                                                         |
+| Testnet only                         | A network that is not `testnet-N` stops the start; only `kaspatest:` addresses enter a case                                                 | [`env.ts`](src/infrastructure/config/env.ts), `TestnetAddress` in [`entities.ts`](src/domain/entities.ts)                                                                          |
+| No secrets in the repo               | The financier's key is a file, refused when it sits inside the repository                                                                   | `assertOutsideRepository` in [`financier-key.ts`](src/financing-ledger/kaspa/financier-key.ts); [`.env.example`](.env.example) lists every variable                                |
+| A fallback is never a covenant       | Each ledger declares its escrow mode, and every case answer and page shows it with the decision source                                      | `escrowMode` in [`types.ts`](src/financing-ledger/types.ts), [`case-view.ts`](src/infrastructure/case-view.ts), [`modes.ts`](src/app/demo/modes.ts)                                |
+| A receipt can be checked by anyone   | Eight named checks, each answered on its own, from the receipt alone to the ledger                                                          | `checkReceipt` in [`verification.ts`](src/workflows/verification.ts), shown by [`/verify`](src/app/verify/page.tsx)                                                                |
 
 ## 📜 Scripts
 
@@ -348,6 +354,7 @@ until the chain is past the deadline.
 | `npm run keygen`         | Print a throwaway testnet keypair as JSON (needs `sdk:fetch` first)                   |
 | `npm run research:warm`  | Cache the demo companies' research (official registers, then a local Vane)            |
 | `npm run compare:models` | Replay the demo cases on every model that has a key; write the measured table         |
+| `npm run db:reset`       | Empty the database `DATABASE_URL` names (the local file by default): a clean demo     |
 | `npm run prepare`        | Install the git hooks (husky); runs by itself after `npm install`                     |
 
 ## 🧱 Stack
@@ -359,6 +366,7 @@ until the chain is past the deadline.
   integer micro-dollars.
 - **On-chain:** Kaspa testnet-10, the rusty-kaspa WASM SDK v2.0.1 pinned by SHA-256, a
   pay-to-script-hash covenant, an `AIA1` transaction payload.
+- **Data:** libSQL, a SQLite file locally and Turso online, schema from a versioned migration.
 - **Quality:** Vitest 5 with v8 coverage, Playwright 1.65, ESLint 9 with SonarJS, jscpd, knip,
   Prettier, husky and commitlint, GitHub Actions.
 

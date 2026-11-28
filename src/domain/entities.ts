@@ -20,9 +20,12 @@ const SompiString = z.string().regex(/^(0|[1-9]\d*)$/, "Sompi are a canonical de
 
 // Not z.coerce.bigint(): it would read "" as 0n, true as 1n, hex, and JS numbers that have already
 // lost sompi above 2^53. Only a bigint in memory or a decimal string is accepted.
-export const Sompi = z
-  .union([z.bigint(), SompiString.transform((digits) => BigInt(digits))])
-  .refine((sompi) => sompi > 0n, "An amount is strictly positive.");
+const SompiValue = z.union([z.bigint(), SompiString.transform((digits) => BigInt(digits))]);
+
+export const Sompi = SompiValue.refine((sompi) => sompi > 0n, "An amount is strictly positive.");
+
+/** What is left to pay someone, which may be nothing: the supplier's balance of a repayment. */
+export const Balance = SompiValue.refine((sompi) => sompi >= 0n, "A balance is never negative.");
 
 export const Score = z.int().min(0).max(100);
 
@@ -199,7 +202,12 @@ export const FinancingCase = z.object({
    * Kaspa only the supplier's balance moves), so a repaid case keeps it to say who received what.
    * The supplier's balance is zero when the debtor paid exactly what the financier was owed.
    */
-  repayment: z.object({ financierSompi: Sompi, supplierSompi: z.bigint().min(0n) }).optional(),
+  repayment: z
+    .object({
+      financierSompi: Sompi,
+      supplierSompi: Balance,
+    })
+    .optional(),
   txids: z.object({
     advance: Hash32.optional(),
     repayment: Hash32.optional(),

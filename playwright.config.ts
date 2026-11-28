@@ -45,10 +45,12 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 180_000,
     // Pinned whatever the local .env says, because the assertions depend on it: the offline mock
-    // ledger, no model (frozen seed answers), no live research (cached company facts), and a token
-    // of its own, without which the API refuses every request.
+    // ledger, no model (frozen seed answers), no live research (cached company facts), a database
+    // that starts empty and ends with the server, and a token of its own, without which the API
+    // refuses every request.
     env: {
       LEDGER: "mock",
+      DATABASE_URL: ":memory:",
       KASPA_NETWORK: "testnet-10",
       API_TOKEN: E2E_API_TOKEN,
       AI_PROVIDER: "",

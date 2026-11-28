@@ -106,7 +106,7 @@ describe("a case on the Kaspa ledger", () => {
       network: NETWORK,
     });
     const clock = clockAt(DECIDED_AT);
-    const { workflow } = buildWorkflow({ ledger, policy: CURRENT_POLICY, now: clock.now });
+    const { workflow } = await buildWorkflow({ ledger, policy: CURRENT_POLICY, now: clock.now });
     const { id } = await workflow.submit(BATIPRO_INVOICE, DOCUMENT_TEXT);
 
     // The node accepts the lock, then drops before the release: the advance is never paid.
@@ -117,7 +117,7 @@ describe("a case on the Kaspa ledger", () => {
     const down = new KaspaClientError("UNAVAILABLE", "WebSocket is not connected");
     chain.client.submit.mockImplementationOnce(accept).mockRejectedValueOnce(down);
     await expect(workflow.advance(id)).rejects.toBe(down);
-    const { escrow, receipt: decided } = workflow.getCase(id);
+    const { escrow, receipt: decided } = await workflow.getCase(id);
     if (escrow === undefined) {
       throw new Error("The lock was expected to be recorded on the case.");
     }
@@ -128,7 +128,7 @@ describe("a case on the Kaspa ledger", () => {
     clock.at = new Date(escrow.deadline);
     chain.node.daaScore = deadlineDaa;
     await expect(workflow.expire(id)).rejects.toMatchObject({ code: "REJECTED" });
-    expect(workflow.getCase(id)).toMatchObject({ status: "APPROVED", txids: {} });
+    expect(await workflow.getCase(id)).toMatchObject({ status: "APPROVED", txids: {} });
 
     chain.node.daaScore = deadlineDaa + 1n;
     const expired = await workflow.expire(id);
