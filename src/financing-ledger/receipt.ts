@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 
 import canonicalize from "canonicalize";
 
@@ -15,6 +15,18 @@ const NO_PREVIOUS_HASH = "00".repeat(32);
 /** The only hashing primitive of the repository. A string is hashed as its UTF-8 bytes. */
 export function sha256Hex(data: string | Uint8Array): string {
   return createHash("sha256").update(data).digest("hex");
+}
+
+/**
+ * "hmac:" + HMAC-SHA-256(secret, value): a stable reference to a client or a person that only the
+ * holder of the secret can link back to them. A plain hash would not do: SIRENs and names are few
+ * enough to be enumerated. This is what a receipt carries as clientRef (rule 4).
+ */
+export function hmacRef(secret: string, value: string): string {
+  if (secret === "") {
+    throw new Error("An HMAC secret is required: an empty key protects nothing.");
+  }
+  return `hmac:${createHmac("sha256", secret).update(value).digest("hex")}`;
 }
 
 /**

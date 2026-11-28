@@ -6,6 +6,7 @@ import {
   buildReceipt,
   canonicalJson,
   hashInputs,
+  hmacRef,
   newSalt,
   receiptCommitment,
   receiptHash,
@@ -40,6 +41,38 @@ describe("sha256Hex", () => {
 
   it("hashes a string as its UTF-8 bytes", () => {
     expect(sha256Hex(new TextEncoder().encode("reçu"))).toBe(sha256Hex("reçu"));
+  });
+});
+
+describe("hmacRef", () => {
+  const SECRET = "a-test-secret-never-used-anywhere-else";
+
+  it("is HMAC-SHA-256 behind the hmac: prefix, as in test case 2 of RFC 4231", () => {
+    expect(hmacRef("Jefe", "what do ya want for nothing?")).toBe(
+      "hmac:5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843",
+    );
+  });
+
+  it("has the only shape a receipt accepts as clientRef", () => {
+    const clientRef = hmacRef(SECRET, "745420653");
+
+    expect(DecisionReceipt.shape.clientRef.safeParse(clientRef).success).toBe(true);
+  });
+
+  it("names the same value the same way, and another value another way", () => {
+    expect(hmacRef(SECRET, "745420653")).toBe(hmacRef(SECRET, "745420653"));
+    expect(hmacRef(SECRET, "552037806")).not.toBe(hmacRef(SECRET, "745420653"));
+  });
+
+  it("cannot be recomputed by someone who enumerates SIRENs without the secret", () => {
+    const reference = hmacRef(SECRET, "745420653");
+
+    expect(reference).not.toBe(hmacRef("another-secret", "745420653"));
+    expect(reference).not.toBe(`hmac:${sha256Hex("745420653")}`);
+  });
+
+  it("refuses an empty secret", () => {
+    expect(() => hmacRef("", "745420653")).toThrow(/secret/);
   });
 });
 
