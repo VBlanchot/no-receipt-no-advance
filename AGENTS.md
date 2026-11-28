@@ -1,8 +1,8 @@
 # no-receipt-no-advance: rules for coding agents
 
-Invoice factoring on Kaspa. An AI (Gemini) scores the invoice, and a Kaspa covenant pays the advance
-to the supplier **only if** the AI decision receipt is appended to the receipt chain held in the
-covenant state. No receipt, no advance.
+Invoice factoring on Kaspa. An AI (Gemini) scores the invoice, and the advance is locked at a script
+address derived from the AI decision receipt: the Kaspa node only lets it leave for that supplier,
+for that amount. No receipt, no advance.
 
 Our code will be graded by review agents. They look for end-to-end tests, duplicated functions,
 redundancy and needless complexity. Write every change as if it were being audited.
