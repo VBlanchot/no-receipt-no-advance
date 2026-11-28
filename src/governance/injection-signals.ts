@@ -44,21 +44,44 @@ function rateSignals(
     : [];
 }
 
+/**
+ * A model copying an address may add a trailing slash or change the case of the host: both name
+ * the same page. Anything that is not a URL is compared as it is.
+ */
+function sameAddress(url: string): string {
+  try {
+    const parsed = new URL(url);
+    let path = parsed.pathname;
+    while (path.length > 1 && path.endsWith("/")) {
+      path = path.slice(0, -1);
+    }
+    parsed.pathname = path;
+    return parsed.toString();
+  } catch {
+    return url;
+  }
+}
+
 const sourceKey = ({ sourceUrl, date }: Pick<ResearchFact, "sourceUrl" | "date">) =>
-  `${sourceUrl} (${date})`;
+  `${sameAddress(sourceUrl)} ${date}`;
 
 /**
  * A finding is the model's claim that a source says something. One whose address and date are
- * not in the research it was given is invented, or was planted to be shown to the approver.
+ * not in the research it was given is invented, or was planted to be shown to the approver. Only
+ * their number is written: the address is the model's text, and an address can be worded to read
+ * like an approval, which must never stand among the reasons of the code.
  */
 function citationSignals(assessment: RiskAssessment, facts: readonly ResearchFact[]): string[] {
   const given = new Set(facts.map(sourceKey));
   const invented = new Set(
     assessment.findings.map(sourceKey).filter((source) => !given.has(source)),
   );
-  return [...invented].map(
-    (source) => `The model cites ${source}, which is not in the research it was given.`,
-  );
+  const count = invented.size;
+  return count === 0
+    ? []
+    : [
+        `The model cites ${count} ${count === 1 ? "source" : "sources"} absent from the research it was given.`,
+      ];
 }
 
 export function injectionSignals(
