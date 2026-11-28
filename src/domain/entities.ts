@@ -58,6 +58,15 @@ export const RiskAssessment = z.object({
 });
 export type RiskAssessment = z.infer<typeof RiskAssessment>;
 
+/**
+ * What a research source gives the risk agent: a statement, where it can be checked, and its date.
+ * It has the shape of a finding without its severity, so the model can cite it as it is. A
+ * schema, because cached facts are read back from a file. It sits next to the finding it is
+ * derived from: it is an input of every case, whichever source produced it.
+ */
+export const ResearchFact = RiskAssessment.shape.findings.element.omit({ severity: true });
+export type ResearchFact = z.infer<typeof ResearchFact>;
+
 /** Part of the hashed inputs of a receipt (inputHash), not of the receipt: it pins the sources. */
 export const ResearchTrace = z.object({
   engine: z.literal("vane"),

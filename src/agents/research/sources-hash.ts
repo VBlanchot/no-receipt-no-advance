@@ -1,4 +1,4 @@
-import type { ResearchFact } from "@/agents/research/types";
+import type { ResearchFact } from "@/domain/entities";
 import { canonicalJson, sha256Hex } from "@/financing-ledger/receipt";
 
 /** Code-unit order: the same everywhere, where a locale-aware sort would depend on the machine. */
