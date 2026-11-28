@@ -1,7 +1,7 @@
 import type { Invoice, RiskAssessment } from "@/domain/entities";
 import type { CaseStatus, Decision } from "@/domain/enums";
 import { bpsOf } from "@/governance/bps";
-import { type Evidence, injectionSignals } from "@/governance/injection-signals";
+import { type Evidence, injectionSignals, screenSignals } from "@/governance/injection-signals";
 import { SCREEN_RULES_HASH } from "@/governance/input-screen";
 import { type GovernancePolicy, scoreRateBps } from "@/governance/policy";
 
@@ -85,12 +85,26 @@ function approvalReasons(
   return reasons;
 }
 
-function refusal(reasons: string[]): GovernedOutcome {
-  return { decision: "refuse", advanceSompi: 0n, status: "REFUSED", reasons };
+/**
+ * A refusal still records what the screen found: the case is closed, but whoever reads its receipt
+ * learns that its document or research tried to steer the model.
+ */
+function refusal(reasons: string[], evidence: Evidence): GovernedOutcome {
+  return {
+    decision: "refuse",
+    advanceSompi: 0n,
+    status: "REFUSED",
+    reasons: [...reasons, ...screenSignals(evidence)],
+  };
 }
 
-/** Even a grant with nothing to add says why no human was needed: a receipt is never silent. */
-const UNHELD = "Approved without a human: under the approval threshold, with no sign of steering.";
+/**
+ * Even a grant with nothing to add says why no human was needed: a receipt is never silent. It
+ * says what the code recognised, not that the case is clean: the screen misses what it does not
+ * know.
+ */
+const UNHELD =
+  "Approved without a human: under the approval threshold, with no sign of steering the code recognises.";
 
 /**
  * The model proposes, this decides. A refusal always advances zero; a grant always advances more
@@ -109,18 +123,19 @@ export function decideAdvance(
   const { invoice } = evidence;
   const refused = refusalReasons(invoice, assessment, policy);
   if (refused.length > 0) {
-    return refusal(refused);
+    return refusal(refused, evidence);
   }
   const earned = scoreRateBps(policy, assessment.score);
   if (earned === null) {
-    return refusal([
-      `A score of ${assessment.score} is under every score band of the policy: no advance.`,
-    ]);
+    return refusal(
+      [`A score of ${assessment.score} is under every score band of the policy: no advance.`],
+      evidence,
+    );
   }
   const rateBps = Math.min(assessment.advanceRateBps, earned);
   const advanceSompi = cappedAdvance(invoice.amount, rateBps, policy);
   if (advanceSompi === 0n) {
-    return refusal(["The capped advance is zero."]);
+    return refusal(["The capped advance is zero."], evidence);
   }
   const signals = injectionSignals(evidence, assessment, policy);
   const approval = approvalReasons(advanceSompi, signals, policy);

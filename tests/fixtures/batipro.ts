@@ -72,7 +72,7 @@ export const receiptJson = {
     supplierAddress: SUPPLIER_ADDRESS,
     modelReasons: ["Debtor has no insolvency proceedings on record."],
     governanceReasons: [
-      "Approved without a human: under the approval threshold, with no sign of steering.",
+      "Approved without a human: under the approval threshold, with no sign of steering the code recognises.",
     ],
   },
 };

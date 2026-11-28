@@ -16,7 +16,7 @@ export interface Evidence {
   readonly researchFacts: readonly ResearchFact[];
 }
 
-function screenSignals(evidence: Evidence): string[] {
+export function screenSignals(evidence: Evidence): string[] {
   return screenInputs(evidence).map(
     ({ origin, finding }) => `Input screen: the ${origin} contains ${finding}.`,
   );

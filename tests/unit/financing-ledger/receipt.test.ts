@@ -186,7 +186,7 @@ describe("receiptHash", () => {
   // Pinned on purpose: a receipt anchored on chain must hash to the same value forever.
   it("gives the BatiPro receipt its pinned hash", () => {
     expect(receiptHash(genesis)).toBe(
-      "1acb89f889c246e2435d0f8839382207db54bdf37f505297629c0a9e812432e5",
+      "1b834ddc4ad0bdcf007b18ed9c6978af65c78dc29220ba5bd2759c92067b4062",
     );
   });
 
