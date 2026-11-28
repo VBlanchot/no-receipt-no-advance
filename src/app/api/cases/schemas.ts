@@ -1,7 +1,7 @@
 /** What the case routes read from a request. apiHandler validates each before a route runs. */
 import { z } from "zod";
 
-import { Invoice } from "@/domain/entities";
+import { Invoice, Sompi } from "@/domain/entities";
 
 const Text = z.string().trim().min(1);
 
@@ -13,3 +13,12 @@ export const Submission = z.union([
   z.object({ invoice: Invoice, documentText: Text }),
   z.object({ demoCase: Text }),
 ]);
+
+/**
+ * Who approves or rejects. A decision nobody signed is refused here: the workflow turns the name
+ * into an HMAC reference, and never stores or logs it in clear (rule 4).
+ */
+export const HumanDecision = z.object({ approver: Text });
+
+/** What the debtor paid, in sompi: a decimal string, never a JSON number (rule 2). */
+export const Repayment = z.object({ paidSompi: Sompi });

@@ -1,6 +1,6 @@
 // The API as Next.js really serves it: routing, dynamic segments, authentication and JSON, on the
 // offline mock ledger. Each demo invoice can be financed once per server, so every spec file
-// keeps to its own demo cases: this one uses "debtor-in-proceedings".
+// keeps to its own demo cases: this one uses "debtor-in-proceedings" and "large".
 import { expect, test } from "@playwright/test";
 
 import { E2E_API_TOKEN } from "./api-token";
@@ -55,6 +55,35 @@ test.describe("with the token", () => {
       data: { demoCase: "debtor-in-proceedings" },
     });
     expect(again.status()).toBe(409);
+  });
+
+  test("runs the large invoice from the human approval to the repayment", async ({ request }) => {
+    const submitted = await request.post("/api/cases", { data: { demoCase: "large" } });
+    const { id, status } = await submitted.json();
+    const step = async (action: string, data?: object) => {
+      const answer = await request.post(`/api/cases/${id}/${action}`, data ? { data } : {});
+      return { status: answer.status(), body: await answer.json() };
+    };
+
+    expect(status).toBe("PENDING_APPROVAL");
+    expect((await step("advance")).status).toBe(409);
+    expect((await step("approve", { approver: "  " })).status).toBe(400);
+
+    const approved = await step("approve", { approver: "the e2e approver" });
+    expect(approved.body.status).toBe("APPROVED");
+    expect(approved.body.receipts).toHaveLength(2);
+
+    const paid = await step("advance");
+    expect(paid.body).toMatchObject({
+      status: "ADVANCED",
+      ledger: { mode: "mock", escrowMode: "payload" },
+      escrow: { mode: "payload", amount: "450000000000" },
+    });
+    expect((await step("expire")).status).toBe(409);
+
+    const repaid = await step("repay", { paidSompi: "500000000000" });
+    expect(repaid.body.status).toBe("REPAID");
+    expect(Object.keys(repaid.body.txids)).toEqual(["advance", "repayment"]);
   });
 
   test("answers 404 for a case that does not exist", async ({ request }) => {
