@@ -1,0 +1,51 @@
+"use client";
+
+import { useState } from "react";
+
+import { askCase, type CaseJson, type CaseRequest, type CaseStep } from "@/app/demo/demo-api";
+
+/** Everything the page can ask: opening the case, then its steps. */
+export type DemoAction = "submit" | CaseStep;
+
+interface DemoState {
+  /** The key of the demo invoice being walked through. */
+  readonly picked: string | null;
+  /** The case as the API last answered it. Null until the invoice is submitted. */
+  readonly view: CaseJson | null;
+  readonly busy: DemoAction | null;
+  /** The last thing the API refused, and its reason as the API words it. */
+  readonly refusal: { readonly action: DemoAction; readonly message: string } | null;
+}
+
+export interface Demo extends DemoState {
+  pick(demoCase: string): void;
+  send(action: DemoAction, request: CaseRequest): void;
+}
+
+const NOTHING_PICKED: DemoState = { picked: null, view: null, busy: null, refusal: null };
+
+/**
+ * The state of the walkthrough. It holds what the API answered and nothing derived from it: the
+ * page never moves a case forward by itself, so what is on screen is what the server decided.
+ */
+export function useDemoCase(token: string): Demo {
+  const [state, setState] = useState(NOTHING_PICKED);
+
+  const settle = async (action: DemoAction, request: CaseRequest) => {
+    const answer = await askCase({ fetchImpl: fetch, token }, request);
+    setState((current) =>
+      answer.ok
+        ? { ...current, busy: null, view: answer.view }
+        : { ...current, busy: null, refusal: { action, message: answer.message } },
+    );
+  };
+
+  return {
+    ...state,
+    pick: (demoCase) => setState({ ...NOTHING_PICKED, picked: demoCase }),
+    send: (action, request) => {
+      setState((current) => ({ ...current, busy: action, refusal: null }));
+      void settle(action, request);
+    },
+  };
+}

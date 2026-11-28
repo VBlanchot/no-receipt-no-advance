@@ -1,11 +1,21 @@
 @import "tailwindcss";
 
-/* Teal (Kaspa) is reserved for on-chain state; everything else stays neutral. */
+/*
+ * Teal (Kaspa) is reserved for on-chain state; everything else stays neutral. Amber marks what is
+ * not the real thing (a frozen answer, a simulated ledger) and red what was refused, so neither
+ * can be mistaken for a chain fact. Paper and ink are the receipt, the one light surface.
+ */
 @theme {
   --color-bg: #0b0f14;
+  --color-panel: #111821;
+  --color-line: #243140;
   --color-text: #e6eaf0;
   --color-muted: #8a97a6;
   --color-kaspa: #49eacb;
+  --color-frozen: #f2b84b;
+  --color-refused: #ff8a7a;
+  --color-paper: #f1ece1;
+  --color-ink: #1b1f24;
 }
 
 body {

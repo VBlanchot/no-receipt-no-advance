@@ -283,15 +283,22 @@ async function fetchKnown(web: Web, url: string): Promise<HttpResponse | null> {
 }
 
 /**
+ * Where anyone can read a transaction: what a page links a txid to, and what `readTransaction`
+ * asks. The id is validated first, because it may come from a user (/verify) and goes into a URL.
+ */
+export function transactionUrl(txid: string): string {
+  return `${INDEXER}/transactions/${Hash32.parse(txid)}`;
+}
+
+/**
  * A transaction as the public indexer shows it, with the address and amount of what it spends
  * ("light" resolution): enough to check that an advance left the escrow for the supplier.
  *
  * Null for an unknown id, which a fresh transaction is for about a second: the caller decides
- * whether to ask again. The id is validated first, because it comes from a user (/verify) and
- * goes into a URL.
+ * whether to ask again.
  */
 export async function readTransaction(web: Web, txid: string): Promise<IndexedTransaction | null> {
-  const url = `${INDEXER}/transactions/${Hash32.parse(txid)}?inputs=true&outputs=true&resolve_previous_outpoints=light`;
+  const url = `${transactionUrl(txid)}?inputs=true&outputs=true&resolve_previous_outpoints=light`;
   const response = await withRetries(
     `Reading ${txid} from ${INDEXER}`,
     () => fetchKnown(web, url),
