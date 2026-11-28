@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DecisionReceipt } from "@/domain/entities";
+import { CurrentReceipt } from "@/domain/entities";
 import { buildReceipt } from "@/financing-ledger/receipt";
 import { chainLink } from "@/workflows/chain-link";
 
@@ -10,7 +10,7 @@ const OTHER_HASH = "ef".repeat(32);
 
 /** A case a human decided on: the receipt of the model, then the one that replaced it. */
 function chain() {
-  const first = DecisionReceipt.parse(receiptJson);
+  const first = CurrentReceipt.parse(receiptJson);
   const second = buildReceipt({ ...first, timestamp: "2026-11-28T11:00:00Z" }, first);
   return { first, second };
 }

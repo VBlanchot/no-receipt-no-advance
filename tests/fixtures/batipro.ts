@@ -55,7 +55,7 @@ export const researchJson = {
 };
 
 export const receiptJson = {
-  schema: "nrna/1",
+  schema: "nrna/2",
   caseId: "case-0001",
   seq: 1,
   prevReceiptHash: "00".repeat(32),
@@ -65,6 +65,22 @@ export const receiptJson = {
   model: { provider: "anthropic", name: "claude-haiku-5-5", promptHash: HASH, policyHash: HASH },
   source: "live",
   usage: { inputTokens: 93000, outputTokens: 5300, costMicroUsd: 11950 },
+  output: {
+    decision: "grant",
+    score: 82,
+    advanceSompi: "900000000000",
+    supplierAddress: SUPPLIER_ADDRESS,
+    modelReasons: ["Debtor has no insolvency proceedings on record."],
+    governanceReasons: [
+      "Approved without a human: under the approval threshold, with no sign of steering.",
+    ],
+  },
+};
+
+/** The same decision as it was issued before the reasons were split: nrna/1, still verifiable. */
+export const receiptV1Json = {
+  ...receiptJson,
+  schema: "nrna/1",
   output: {
     decision: "grant",
     score: 82,

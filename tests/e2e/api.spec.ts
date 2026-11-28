@@ -65,7 +65,7 @@ test.describe("with the token", () => {
       ai: { source: "seed" },
       decision: { decision: "refuse", advanceSompi: "0" },
     });
-    expect(decided.decision.reasons).toContain("no seed for this invoice");
+    expect(decided.decision.modelReasons).toContain("no seed for this invoice");
     expect(JSON.stringify(decided)).not.toContain("active large company");
   });
 
@@ -86,7 +86,9 @@ test.describe("with the token", () => {
       decision: {
         decision: "refuse",
         advanceSompi: "0",
-        reasons: expect.arrayContaining(["Supplier address is not the usual address on file."]),
+        governanceReasons: expect.arrayContaining([
+          "Supplier address is not the usual address on file.",
+        ]),
       },
     });
 

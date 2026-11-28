@@ -123,7 +123,7 @@ describe("financing lifecycle on the mock ledger", () => {
     const advanced = await workflow.advance(submitted.id);
 
     expect(submitted.status).toBe("PENDING_APPROVAL");
-    expect(submitted.receipt.output.reasons).toContain(
+    expect(submitted.receipt.output.governanceReasons).toContain(
       "Advance rate capped by policy: 10000 bps proposed, 9000 bps applied.",
     );
     expect(await ledger.readPayments(advanced.txids.advance ?? "")).toEqual([

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   CaseInputs,
+  CurrentReceipt,
   DecisionReceipt,
   Escrow,
   FinancingCase,
@@ -16,6 +17,7 @@ import {
   escrowJson,
   invoiceJson,
   receiptJson,
+  receiptV1Json,
   researchJson,
   TXID,
 } from "../../fixtures/batipro";
@@ -127,6 +129,15 @@ describe("DecisionReceipt", () => {
     expect(JSON.parse(JSON.stringify(receipt))).toEqual(receiptJson);
   });
 
+  it("still reads an nrna/1 receipt, so the receipts anchored before keep verifying", () => {
+    expect(DecisionReceipt.parse(receiptV1Json)).toEqual(receiptV1Json);
+  });
+
+  it("issues only nrna/2: CurrentReceipt refuses the version it replaced", () => {
+    expect(accepts(CurrentReceipt, receiptV1Json)).toBe(false);
+    expect(accepts(CurrentReceipt, receiptJson)).toBe(true);
+  });
+
   it("accepts a refusal that advances nothing", () => {
     const output = { ...receiptJson.output, decision: "refuse", advanceSompi: "0" };
 
@@ -134,7 +145,13 @@ describe("DecisionReceipt", () => {
   });
 
   it.each([
-    ["another schema version", { schema: "nrna/2" }],
+    ["another schema version", { schema: "nrna/3" }],
+    ["the reasons of nrna/1 under nrna/2", { output: receiptV1Json.output }],
+    ["the reasons of nrna/2 under nrna/1", { schema: "nrna/1" }],
+    [
+      "a receipt with no governance reason",
+      { output: { ...receiptJson.output, governanceReasons: [] } },
+    ],
     ["a client name in clear", { clientRef: "BatiPro SAS" }],
     ["an untraced source", { source: "cache" }],
     ["a negative sequence number", { seq: -1 }],

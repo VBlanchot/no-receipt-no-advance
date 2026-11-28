@@ -20,7 +20,7 @@ export const WALLET = 2_000_000_000_000n;
 
 export const receipt = receiptWith();
 /** One character of one reason: the smallest change a forger could try. */
-const tampered = receiptWith({ reasons: ["Debtor has no insolvency proceedings on record!"] });
+const tampered = receiptWith({ modelReasons: ["Debtor has no insolvency proceedings on record!"] });
 export const covenant = receiptCovenant(sdk, receipt, {
   financierAddress: FINANCIER,
   deadline: DEADLINE,

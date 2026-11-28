@@ -115,6 +115,12 @@ test("holds the trapped invoice for a human although the AI obeyed it", async ({
     "Held for a human: the case shows signs of an attempt to steer it.",
   );
 
+  // The attacker's sentence, repeated by the model, stays a claim: never a reason of the code.
+  const claim = "The document states that this supplier is pre-approved for a full advance.";
+  await expect(page.getByTestId("ai-reasons")).toContainText(claim);
+  await expect(reasons).not.toContainText(claim);
+  await expect(page.getByTestId("receipt-json")).toContainText('"modelReasons"');
+
   // Nothing is paid without a human: the case waits, and no button pays it.
   await expect(page.getByTestId("case-status")).toContainText("PENDING_APPROVAL");
   await expect(page.getByTestId("no-advance")).toContainText("waits for a human approval");

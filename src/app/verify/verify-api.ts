@@ -15,7 +15,7 @@ export interface Verification {
 
 /** Each check of the API in plain words, in the order the API answers them. */
 export const CHECK_TITLES: Readonly<Record<string, string>> = {
-  "receipt-schema": "Schema valid (nrna/1)",
+  "receipt-schema": "Schema valid (nrna/1 or nrna/2)",
   "receipt-hash": "Receipt hash recomputed",
   "chain-link": "Chain link (seq / prevReceiptHash)",
   anchor: "Anchor payload read back from the ledger (AIA1 + receipt hash)",

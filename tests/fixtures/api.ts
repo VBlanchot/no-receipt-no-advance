@@ -2,7 +2,7 @@
 // Request, on the default composition (mock ledger, frozen answers) and a network that refuses.
 import { afterEach, beforeEach, expect, vi } from "vitest";
 
-import type { DecisionReceipt } from "@/domain/entities";
+import type { CurrentReceipt } from "@/domain/entities";
 
 /** Test only: never a real token. */
 export const API_TOKEN = "test-token-for-unit-tests-only";
@@ -23,8 +23,12 @@ interface Call {
 export interface CaseBody {
   readonly id: string;
   readonly status: string;
-  readonly decision: { readonly advanceSompi: string; readonly reasons: string[] };
-  readonly receipts: { readonly hash: string; readonly receipt: DecisionReceipt }[];
+  readonly decision: {
+    readonly advanceSompi: string;
+    readonly modelReasons: string[];
+    readonly governanceReasons: string[];
+  };
+  readonly receipts: { readonly hash: string; readonly receipt: CurrentReceipt }[];
   readonly escrow: { readonly address: string; readonly lockTxid: string } | null;
   readonly txids: { readonly advance?: string; readonly repayment?: string };
   readonly repayment: { readonly financierSompi: string; readonly supplierSompi: string } | null;

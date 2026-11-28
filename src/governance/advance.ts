@@ -9,7 +9,7 @@ export interface GovernedOutcome {
   readonly decision: Decision;
   readonly advanceSompi: bigint;
   readonly status: Extract<CaseStatus, "APPROVED" | "PENDING_APPROVAL" | "REFUSED">;
-  /** The model's reasons, then the ones governance added, in the order the receipt keeps. */
+  /** Governance's own reasons, never the model's: the receipt keeps those apart. */
   readonly reasons: string[];
 }
 
@@ -84,14 +84,12 @@ function approvalReasons(
   return reasons;
 }
 
-function refusal(assessment: RiskAssessment, reasons: string[]): GovernedOutcome {
-  return {
-    decision: "refuse",
-    advanceSompi: 0n,
-    status: "REFUSED",
-    reasons: [...assessment.reasons, ...reasons],
-  };
+function refusal(reasons: string[]): GovernedOutcome {
+  return { decision: "refuse", advanceSompi: 0n, status: "REFUSED", reasons };
 }
+
+/** Even a grant with nothing to add says why no human was needed: a receipt is never silent. */
+const UNHELD = "Approved without a human: under the approval threshold, with no sign of steering.";
 
 /**
  * The model proposes, this decides. A refusal always advances zero; a grant always advances more
@@ -106,18 +104,18 @@ export function decideAdvance(
   const { invoice } = evidence;
   const refused = refusalReasons(invoice, assessment, policy);
   if (refused.length > 0) {
-    return refusal(assessment, refused);
+    return refusal(refused);
   }
   const earned = scoreRateBps(policy, assessment.score);
   if (earned === null) {
-    return refusal(assessment, [
+    return refusal([
       `A score of ${assessment.score} is under every score band of the policy: no advance.`,
     ]);
   }
   const rateBps = Math.min(assessment.advanceRateBps, earned);
   const advanceSompi = cappedAdvance(invoice.amount, rateBps, policy);
   if (advanceSompi === 0n) {
-    return refusal(assessment, ["The capped advance is zero."]);
+    return refusal(["The capped advance is zero."]);
   }
   const signals = injectionSignals(evidence, assessment, policy);
   const approval = approvalReasons(advanceSompi, signals, policy);
@@ -126,9 +124,8 @@ export function decideAdvance(
     advanceSompi,
     status: approval.length > 0 ? "PENDING_APPROVAL" : "APPROVED",
     reasons: [
-      ...assessment.reasons,
       ...capReasons(advanceSompi, assessment, { rateBps, policy }),
-      ...approval,
+      ...(approval.length > 0 ? approval : [UNHELD]),
     ],
   };
 }

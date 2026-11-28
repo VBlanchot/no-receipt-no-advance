@@ -22,7 +22,7 @@ const ADVANCE_TXID = "4fb726fb3780e878c713f49d455fa39e1b69e148e12adffe827380a6a8
 
 const receipt = receiptWith();
 /** One character of one reason: the smallest change a forger could try. */
-const tampered = receiptWith({ reasons: ["Debtor has no insolvency proceedings on record!"] });
+const tampered = receiptWith({ modelReasons: ["Debtor has no insolvency proceedings on record!"] });
 const covenant = receiptCovenant(sdk, receipt, {
   financierAddress: FINANCIER,
   deadline: DEADLINE,

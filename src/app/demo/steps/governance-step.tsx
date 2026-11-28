@@ -129,8 +129,11 @@ export function GovernanceStep({ view, demo }: GovernanceStepProps) {
           policy v{view.governance.version}, written in the receipt by its hash
         </span>
       </p>
-      <ul data-testid="decision-reasons" className="mt-3 list-inside list-disc space-y-1 text-sm">
-        {view.decision.reasons.map((reason) => (
+      <h3 className="mt-4 text-xs tracking-widest text-muted uppercase">
+        Reasons of the code, the only ones that decide
+      </h3>
+      <ul data-testid="decision-reasons" className="mt-2 list-inside list-disc space-y-1 text-sm">
+        {view.decision.governanceReasons.map((reason) => (
           <li key={reason}>{reason}</li>
         ))}
       </ul>

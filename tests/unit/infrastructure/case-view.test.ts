@@ -73,7 +73,7 @@ describe("caseView", () => {
       usualSupplierAddress: nominal.supplierAddress,
     });
     expect(view.decision.advanceSompi).toBe("900000000");
-    expect(view.decision.reasons).toContain(
+    expect(view.decision.governanceReasons).toContain(
       "Advance rate capped by policy: 10000 bps proposed, 9000 bps applied.",
     );
   });

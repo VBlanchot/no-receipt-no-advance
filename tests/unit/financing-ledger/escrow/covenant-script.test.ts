@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 
 import { describe, expect, it } from "vitest";
 
-import { DecisionReceipt } from "@/domain/entities";
+import { CurrentReceipt } from "@/domain/entities";
 import {
   buildAdvanceCovenant,
   testnetAddressScript,
@@ -131,12 +131,12 @@ describe("buildAdvanceCovenant", () => {
   });
 
   it("no longer finds the escrow address once one byte of the receipt has changed", () => {
-    const receipt = DecisionReceipt.parse({
+    const receipt = CurrentReceipt.parse({
       ...receiptJson,
       output: { ...receiptJson.output, supplierAddress: SUPPLIER },
     });
     const tampered = { ...receipt, output: { ...receipt.output, score: receipt.output.score + 1 } };
-    const escrowOf = (issued: DecisionReceipt) =>
+    const escrowOf = (issued: CurrentReceipt) =>
       build({
         supplierAddress: issued.output.supplierAddress,
         advanceSompi: BigInt(issued.output.advanceSompi),

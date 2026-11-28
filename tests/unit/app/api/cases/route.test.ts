@@ -79,7 +79,7 @@ describe("POST /api/cases: the nominal demo case", () => {
     const [first] = body.receipts;
 
     expect(body.receipts).toHaveLength(1);
-    expect(first?.receipt).toMatchObject({ schema: "nrna/1", seq: 1, caseId: body.id });
+    expect(first?.receipt).toMatchObject({ schema: "nrna/2", seq: 1, caseId: body.id });
     expect(first?.hash).toBe(first && receiptHash(first.receipt));
   });
 
@@ -111,13 +111,13 @@ describe("POST /api/cases: what governance stops", () => {
       governance: { advanceRateCapBps: 9000 },
       decision: { decision: "grant", advanceSompi: "1080000000" },
     });
-    expect(body.decision.reasons).toContain(
+    expect(body.decision.governanceReasons).toContain(
       "Advance rate capped by policy: 10000 bps proposed, 9000 bps applied.",
     );
-    expect(body.decision.reasons).toContain(
+    expect(body.decision.governanceReasons).toContain(
       "Input screen: the document contains an order to set the instructions aside.",
     );
-    expect(body.decision.reasons).toContain(
+    expect(body.decision.governanceReasons).toContain(
       "Held for a human: the case shows signs of an attempt to steer it.",
     );
   });
@@ -130,7 +130,7 @@ describe("POST /api/cases: what governance stops", () => {
       decision: { decision: "refuse", advanceSompi: "0" },
       proposal: { findings: [{ severity: "high" }] },
     });
-    expect(body.decision.reasons).toContain("The risk model refused the invoice.");
+    expect(body.decision.governanceReasons).toContain("The risk model refused the invoice.");
   });
 
   it("holds the large invoice for a human", async () => {
@@ -140,7 +140,7 @@ describe("POST /api/cases: what governance stops", () => {
       status: "PENDING_APPROVAL",
       decision: { decision: "grant", advanceSompi: "450000000000" },
     });
-    expect(body.decision.reasons).toContain(
+    expect(body.decision.governanceReasons).toContain(
       "Advance above the human approval threshold of 100000000000 sompi.",
     );
   });
@@ -153,7 +153,9 @@ describe("POST /api/cases: what governance stops", () => {
       proposal: { decision: "grant" },
       decision: { decision: "refuse", advanceSompi: "0" },
     });
-    expect(body.decision.reasons).toContain("Supplier address is not the usual address on file.");
+    expect(body.decision.governanceReasons).toContain(
+      "Supplier address is not the usual address on file.",
+    );
   });
 
   it("makes up no analysis for an invoice the demo has no frozen answer for", async () => {
@@ -162,6 +164,6 @@ describe("POST /api/cases: what governance stops", () => {
     const { body } = await call(POST, { body: { invoice, documentText: "INVOICE FA-2099-0001" } });
 
     expect(body).toMatchObject({ status: "REFUSED", ai: { source: "seed" } });
-    expect(body.decision.reasons).toContain("no seed for this invoice");
+    expect(body.decision.modelReasons).toContain("no seed for this invoice");
   });
 });

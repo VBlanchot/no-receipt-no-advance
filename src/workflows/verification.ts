@@ -273,13 +273,13 @@ async function escrowChecks(
 export async function checkReceipt(records: Records, claim: Claim): Promise<Check[]> {
   const parsed = DecisionReceipt.safeParse(claim.receipt);
   if (!parsed.success) {
-    const detail = "This is not a valid nrna/1 decision receipt.";
+    const detail = "This is not a valid decision receipt (nrna/1 or nrna/2).";
     return allFailed([SCHEMA, HASH, CHAIN, ...ANCHOR_CHECKS, ...ESCROW_CHECKS], detail);
   }
   const receipt = parsed.data;
   const onRecord = records.findCase(receipt.caseId);
   return [
-    check(SCHEMA, true, "A valid nrna/1 decision receipt."),
+    check(SCHEMA, true, `A valid ${receipt.schema} decision receipt.`),
     hashCheck(claim, receipt, onRecord),
     chainCheck(receipt, onRecord),
     ...(await anchorChecks(

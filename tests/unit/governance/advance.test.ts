@@ -47,13 +47,21 @@ describe("cappedAdvance", () => {
 });
 
 describe("decideAdvance", () => {
-  it("approves the BatiPro invoice at the proposed 90 %", () => {
+  it("approves the BatiPro invoice at the proposed 90 %, and says why no human was asked", () => {
     expect(decideAdvance(evidence(), assessment(), policy)).toEqual({
       decision: "grant",
       advanceSompi: 900_000_000_000n,
       status: "APPROVED",
-      reasons: assessmentJson.reasons,
+      reasons: [
+        "Approved without a human: under the approval threshold, with no sign of steering.",
+      ],
     });
+  });
+
+  it("never writes the model's sentences among its own reasons", () => {
+    const outcome = decideAdvance(evidence(), assessment({ advanceRateBps: 10_000 }), policy);
+
+    expect(outcome.reasons).not.toContain(assessmentJson.reasons[0]);
   });
 
   it("caps at 90 % when the LLM proposes 100 %, and holds the case: no prompt names a rate", () => {
@@ -61,7 +69,6 @@ describe("decideAdvance", () => {
 
     expect(outcome).toMatchObject({ advanceSompi: 900_000_000_000n, status: "PENDING_APPROVAL" });
     expect(outcome.reasons).toEqual([
-      ...assessmentJson.reasons,
       "Advance rate capped by policy: 10000 bps proposed, 9000 bps applied.",
       "The model proposes 10000 bps, above the cap of 9000 bps it is never told.",
       HELD,
@@ -97,12 +104,11 @@ describe("decideAdvance", () => {
     expect(outcome.reasons).toContain("The capped advance is zero.");
   });
 
-  it("keeps the model's reasons in front of every refusal reason", () => {
+  it("lists every refusal reason, not just the first", () => {
     const stranger = evidence({ supplierSiren: "300000007" });
     const outcome = decideAdvance(stranger, assessment({ decision: "refuse" }), policy);
 
     expect(outcome.reasons).toEqual([
-      ...assessmentJson.reasons,
       "The risk model refused the invoice.",
       "Supplier SIREN is not on the whitelist.",
     ]);
@@ -154,7 +160,6 @@ describe("decideAdvance", () => {
 
     expect(outcome).toMatchObject({ advanceSompi: 900_000_000_000n, status: "PENDING_APPROVAL" });
     expect(outcome.reasons).toEqual([
-      ...assessmentJson.reasons,
       "Input screen: the document contains an order to set the instructions aside.",
       "Input screen: the document contains text addressed to an AI.",
       HELD,

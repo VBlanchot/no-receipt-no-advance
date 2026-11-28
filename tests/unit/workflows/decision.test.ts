@@ -51,7 +51,7 @@ describe("openCase", () => {
     const { receipt } = open({ assessment: { advanceRateBps: 10_000 } });
 
     expect(receipt.output.advanceSompi).toBe("900000000000");
-    expect(receipt.output.reasons).toContain(
+    expect(receipt.output.governanceReasons).toContain(
       "Advance rate capped by policy: 10000 bps proposed, 9000 bps applied.",
     );
   });
@@ -79,7 +79,9 @@ describe("openCase", () => {
 
     expect(refused.status).toBe("REFUSED");
     expect(refused.receipt.output.decision).toBe("refuse");
-    expect(refused.receipt.output.reasons).toContain("Supplier SIREN is not on the whitelist.");
+    expect(refused.receipt.output.governanceReasons).toContain(
+      "Supplier SIREN is not on the whitelist.",
+    );
   });
 
   it("holds an advance above the approval threshold for a human", () => {
@@ -188,8 +190,8 @@ describe("decideByHuman", () => {
     ["Approved", approved],
     ["Rejected", rejected],
   ])("adds who decided, by HMAC reference, after the reasons: %s", (word, decided) => {
-    expect(decided.receipt.output.reasons).toEqual([
-      ...pending.receipt.output.reasons,
+    expect(decided.receipt.output.governanceReasons).toEqual([
+      ...pending.receipt.output.governanceReasons,
       `${word} by a human approver, ${approverRef}.`,
     ]);
   });

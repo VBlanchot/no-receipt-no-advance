@@ -25,7 +25,7 @@ function receiptWith(output: Partial<Output>, caseId = receiptJson.caseId): Deci
 
 const receipt = receiptWith({});
 /** One character of one reason: the smallest change a forger could try. */
-const tampered = receiptWith({ reasons: ["Debtor has no insolvency proceedings on record!"] });
+const tampered = receiptWith({ modelReasons: ["Debtor has no insolvency proceedings on record!"] });
 
 /** A ledger with a clock the test moves by hand. */
 function ledgerAt(start: Date) {
