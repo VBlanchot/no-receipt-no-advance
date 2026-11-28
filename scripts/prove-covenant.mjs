@@ -36,7 +36,11 @@ import {
   offlineChain,
   readAccepted,
 } from "./proof/chain.mjs";
-import { assertOutsideRepository, loadFinancierKey, parseProofOptions } from "./proof/inputs.mjs";
+import {
+  assertOutsideRepository,
+  loadFinancierKey,
+} from "../src/financing-ledger/kaspa/financier-key.ts";
+import { parseProofOptions } from "./proof/inputs.mjs";
 import { renderProofs } from "./proof/report.mjs";
 import { proofFailures } from "./proof/verdict.mjs";
 
