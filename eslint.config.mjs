@@ -14,6 +14,7 @@ export default defineConfig([
     ".next/**",
     "out/**",
     "build/**",
+    "vendor/**",
 
     "playwright-report/**",
     "test-results/**",

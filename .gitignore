@@ -61,5 +61,8 @@ wallet*.json
 *.db-*
 *.sqlite
 
+# Kaspa WASM SDK: fetched and checksum-verified by `npm run sdk:fetch`, never committed
+/vendor/kaspa-wasm/
+
 # local quality reports
 /report/

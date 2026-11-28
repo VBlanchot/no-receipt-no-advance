@@ -47,3 +47,4 @@ npm run dev          # → http://localhost:3000
 | `npm run quality:full` | Quality gate plus end-to-end tests                                            |
 | `npm test`             | Unit tests (Vitest)                                                           |
 | `npm run test:e2e`     | End-to-end tests (Playwright)                                                 |
+| `npm run sdk:fetch`    | Fetch the pinned Kaspa WASM SDK into `vendor/` (SHA-256 verified)             |
