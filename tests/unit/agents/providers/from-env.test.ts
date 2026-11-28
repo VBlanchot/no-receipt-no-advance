@@ -1,7 +1,64 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { configuredModel } from "@/agents/providers/from-env";
+import { configuredModel, providerFromEnv } from "@/agents/providers/from-env";
 import { loadEnv } from "@/infrastructure/config/env";
+
+const API_KEY = "sk-ant-test-0123456789";
+
+/** A fetch that must never be reached: building a provider sends nothing. */
+function unreachable() {
+  return vi.fn<typeof fetch>(() => Promise.reject(new Error("The network was reached.")));
+}
+
+describe("providerFromEnv", () => {
+  it.each([
+    ["nothing is configured", {}],
+    ["a key is set but no provider is chosen", { ANTHROPIC_API_KEY: API_KEY }],
+    ["Anthropic is chosen but has no key", { AI_PROVIDER: "anthropic" }],
+    ["Anthropic is chosen with a blank key", { AI_PROVIDER: "anthropic", ANTHROPIC_API_KEY: " " }],
+  ])("is null when %s: the seed answers", (_case, source) => {
+    const fetchFn = unreachable();
+
+    expect(providerFromEnv(loadEnv(source), fetchFn)).toBeNull();
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it("builds the Anthropic adapter on Claude Haiku 5.5 by default", () => {
+    const env = loadEnv({ AI_PROVIDER: "anthropic", ANTHROPIC_API_KEY: API_KEY });
+
+    expect(providerFromEnv(env, unreachable())).toMatchObject({
+      provider: "anthropic",
+      model: "claude-haiku-5-5",
+    });
+  });
+
+  it("binds the adapter to AI_MODEL, to the key and to the injected fetch", async () => {
+    const fetchFn = unreachable();
+    const env = loadEnv({
+      AI_PROVIDER: "anthropic",
+      AI_MODEL: "claude-sonnet-5-5",
+      ANTHROPIC_API_KEY: API_KEY,
+    });
+
+    const provider = providerFromEnv(env, fetchFn);
+    await provider?.complete({ system: "s", user: "u", schema: { type: "object" } }).catch(() => 0);
+
+    expect(provider?.model).toBe("claude-sonnet-5-5");
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(fetchFn.mock.calls[0]?.[1]).toMatchObject({ headers: { "x-api-key": API_KEY } });
+  });
+
+  it.each(["google", "openai", "mistral", "ollama"])(
+    "refuses %s, which has no adapter, instead of silently answering from the seed",
+    (provider) => {
+      const env = loadEnv({ AI_PROVIDER: provider, AI_MODEL: "some-model" });
+
+      expect(() => providerFromEnv(env, unreachable())).toThrow(
+        `AI_PROVIDER is ${provider}, which has no adapter.`,
+      );
+    },
+  );
+});
 
 describe("configuredModel", () => {
   it("is null when no provider is set: the seed answers", () => {

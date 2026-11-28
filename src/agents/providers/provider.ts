@@ -4,7 +4,7 @@
  * purpose: "temperature 0" is refused by several providers, so no adapter may promise it.
  */
 
-type JsonSchema = Readonly<Record<string, unknown>>;
+export type JsonSchema = Readonly<Record<string, unknown>>;
 
 export interface CompletionRequest {
   readonly system: string;

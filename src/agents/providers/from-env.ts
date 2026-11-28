@@ -1,3 +1,5 @@
+import { anthropicProvider } from "@/agents/providers/anthropic";
+import type { ProviderAdapter } from "@/agents/providers/provider";
 import type { Env } from "@/infrastructure/config/env";
 
 type AiProvider = NonNullable<Env["AI_PROVIDER"]>;
@@ -21,4 +23,32 @@ export function configuredModel(
     throw new Error(`AI_MODEL is required when AI_PROVIDER is ${provider}: it has no default.`);
   }
   return { provider, name };
+}
+
+/** Builds the adapter of one provider, or null when its key is missing. */
+type AdapterFactory = (env: Env, model: string, fetchFn: typeof fetch) => ProviderAdapter | null;
+
+const ADAPTERS: Partial<Record<AiProvider, AdapterFactory>> = {
+  anthropic: (env, model, fetchFn) =>
+    env.ANTHROPIC_API_KEY === undefined
+      ? null
+      : anthropicProvider({ apiKey: env.ANTHROPIC_API_KEY, model, fetch: fetchFn }),
+};
+
+/**
+ * The provider to hand to reason(), built once at the composition root. Null means "answer from
+ * the seed": no provider chosen, or no key for it, so the app runs offline with an empty `.env`.
+ * A provider that is named but has no adapter is a configuration error and says so: falling back
+ * to the seed there would hide a typo behind a working demo.
+ */
+export function providerFromEnv(env: Env, fetchFn: typeof fetch): ProviderAdapter | null {
+  const model = configuredModel(env);
+  if (model === null) {
+    return null;
+  }
+  const adapter = ADAPTERS[model.provider];
+  if (adapter === undefined) {
+    throw new Error(`AI_PROVIDER is ${model.provider}, which has no adapter.`);
+  }
+  return adapter(env, model.name, fetchFn);
 }

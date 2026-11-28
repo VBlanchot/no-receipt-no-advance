@@ -82,4 +82,11 @@ describe("loadEnv", () => {
   it("refuses an unknown model provider", () => {
     expect(() => loadEnv({ AI_PROVIDER: "acme" })).toThrow();
   });
+
+  it("reads the Anthropic key when there is one, and needs none", () => {
+    expect(loadEnv({ ANTHROPIC_API_KEY: "sk-ant-test" })).toMatchObject({
+      ANTHROPIC_API_KEY: "sk-ant-test",
+    });
+    expect(loadEnv({ ANTHROPIC_API_KEY: " " })).not.toHaveProperty("ANTHROPIC_API_KEY");
+  });
 });

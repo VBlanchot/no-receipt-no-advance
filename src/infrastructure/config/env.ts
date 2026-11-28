@@ -31,9 +31,10 @@ const envSchema = z.object({
    * response headers after 300 s, so a longer limit could never apply.
    */
   VANE_TIMEOUT_MS: z.coerce.number().int().positive().max(300_000).default(300_000),
-  // Both optional: with no provider the app answers from its frozen seed, offline and keyless.
+  // All optional: with no provider or no key the app answers from its frozen seed, offline.
   AI_PROVIDER: z.enum(["anthropic", "google", "openai", "mistral", "ollama"]).optional(),
   AI_MODEL: z.string().optional(),
+  ANTHROPIC_API_KEY: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
