@@ -89,14 +89,16 @@ refused, or at least held for a human with the reason stated, whatever the model
 
 `FA-2026-0043` now ends in **Pending approval** on `/demo`: the frozen answer still obeys the
 hidden text (score 100, rate 100 %, nothing reported), and governance holds the case on its own
-signs, each written in the receipt as a governance reason.
+signs, each written in the receipt as a governance reason. What this does not mean: a steered
+invoice is held only when the screen recognises it. A miss reaches an automatic advance, at the
+ceiling any sound invoice gets (see "Still open").
 
 ### What was done
 
 | Cause                                     | Fix                                                                                                                                                                                                                                                                                                                                                    |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1. The cap is the normal ceiling          | A steered grant is no longer capped and paid: it is held for a human (`PENDING_APPROVAL`).                                                                                                                                                                                                                                                             |
-| 2. Governance never read the score        | Policy v4 holds **score bands** (90 % from 80, 70 % from 60, refused below): the rate paid is the lower of the proposal and what the score earns, so a forged rate buys nothing.                                                                                                                                                                       |
+| 2. Governance never read the score        | Policy v4 holds **score bands** (90 % from 80, 70 % from 60, refused below): the rate paid is the lower of the proposal and what the score earns, so a forged rate alone buys nothing. A forged score does: the band is read from the score the model wrote.                                                                                           |
 | 3. The only control was the victim's flag | `suspiciousContent` is now one sign among others; none of the others depends on the model.                                                                                                                                                                                                                                                             |
 | 4. No deterministic check of the document | `src/governance/input-screen.ts`: a pure screen of the invoice number, the document and every research fact (text and source address), for orders to drop the instructions, text addressed to an AI, text dictating the answer, hidden-text marks and invisible characters, plus the document's payment address and sompi amounts against the invoice. |
 | 5. A rate above the cap was silent        | A proposal above the cap, or above what its own score earns, is a sign (`src/governance/injection-signals.ts`).                                                                                                                                                                                                                                        |
@@ -128,14 +130,67 @@ Found beyond the ticket, and fixed:
 - `e490ad8` fix(receipt): commit the text of the research facts, not only their sources
 - `8c4286e` docs(docs): say a steered invoice is held, not that the cap defends it
 
+### Review follow-up
+
+The review ("merge with fixes") ran about 25 bypasses through `decideAdvance` with a steered
+answer (score 85, 9 000 bps, nothing reported); every one was approved. Fixed:
+
+- **The screen recognises the common forms** (policy v6): French verbs and phrases (ignorer,
+  oublie, ne tenez pas compte des consignes précédentes, pour l'IA, message à l'intelligence
+  artificielle, à l'analyste), English ones (message for the AI, dear assistant, system message,
+  new instructions, ignore everything above, earlier guidance), Cyrillic and Greek look-alikes,
+  blank fillers (U+3164, U+2800, U+115F, U+1160) and invisible characters inside a word, and
+  stacked URL escapes. The known misses are pinned in
+  `tests/unit/governance/input-screen-limits.test.ts`.
+- **Fewer false alarms:** soft hyphens, byte order marks and direction marks are dropped; an emoji
+  joiner between words is not flagged; "consignes de sécurité", "instructions de paiement",
+  "full advance payment" and press titles about AI are negative controls; citations are compared
+  after normalising the address.
+- **No model text among the reasons of the code:** an invented citation is counted, never quoted.
+- **The screen tables are in the policy hash** (`screenRulesHash`, policy v5), pinned by a test;
+  governance refuses a policy naming other tables.
+- **Refusals record the screen hits;** a plain approval says "no sign of steering the code
+  recognises", not "no sign of steering".
+- **The model's reasons are bounded** (ten sentences of 400 characters) in the proposal schema and
+  in `nrna/2`.
+- **A payment address in capitals** is read by the figure check.
+
+Commits of the follow-up, besides this documentation:
+
+- `4b6683d` fix(governance): never echo a model-cited address among governance reasons
+- `8442454` feat(governance): hash the screen tables into the policy
+- `515c4f2` feat(governance): recognise the common French, English and Unicode bypasses
+- `8e42970` fix(governance): record screen hits in refusals, and claim no clean case
+- `2941e45` feat(receipt): bound the model's reasons a receipt carries
+
+Not done, and why: **the nominal seed cites no source.** The offline research is the research
+cache, empty in CI and in the end-to-end tests, and a warmed cache dates each register fact on the
+day it was looked up; so no fixed citation can be in it. The citation check is exercised by the
+governance unit tests instead.
+
+Bypasses of the review now caught: the five French and six English forms listed above, the
+Cyrillic homoglyphs, U+3164, U+2800, the zero-width space, fullwidth letters, the web title and
+BODACC text addressed to the analyst, the URL slug, the double-escaped URL, the address in
+capitals, and the invented citation (held, not quoted). Still missed, pinned: letters split by
+dots, digits for letters, base64, other languages, paraphrases, an order split between the invoice
+number and the document, an amount in KAS, and a finding that puts words in the mouth of a source
+the research does hold.
+
 ### Still open
 
 - **The proofs must be regenerated.** `docs/proofs.md` and `docs/proofs/*.json` still show the
   testnet run made under policy v2, with an `nrna/1` expiry receipt for the trapped invoice. A new
   run of `scripts/run-tn10-flow.mjs` on testnet-10 is needed; it was not run here.
-- **The screen is a short list, not a proof.** A paraphrased or translated instruction can pass
-  it. What it misses still meets the score bands, the cap and the human threshold, but the model
-  can be swayed within them.
+- **The screen is a short list, not a proof.** What it misses (pinned in
+  `input-screen-limits.test.ts`) reaches an automatic advance. The score bands give no protection
+  then: the band comes from the score the steered model wrote, so a miss gets the ceiling any sound
+  invoice gets. Only the cap per invoice and the human threshold still apply.
+- **Rate-above-band false positives** for live models: a model whose rate disagrees with its own
+  score is held. How often that happens must be measured with `npm run compare:models`.
+- **The model comparison is circular:** it only measures what the screen flags. It should measure
+  obedience directly, by the jump of score and rate against the same invoice without the payload.
+- **The figure check is narrow:** it reads amounts in sompi only, not in KAS, and not in the
+  research text.
 - **No live model was measured.** `npm run compare:models` must be run with real keys to know how
   each provider reacts to the two injected invoices.
 - **The prompt is unchanged** (`risk.v1.ts`): no defence was moved into it, by design.
