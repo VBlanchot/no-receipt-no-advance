@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { vi } from "vitest";
 
 import { DecisionReceipt } from "@/domain/entities";
+import { KaspaClientError } from "@/financing-ledger/kaspa/client";
 
 import { receiptJson } from "./batipro";
 
@@ -19,8 +20,10 @@ export const financierKey = new sdk.PrivateKey("01".repeat(32));
 export const FINANCIER = financierKey.toAddress(NETWORK).toString();
 /** The throwaway supplier of docs/proofs.md: the SDK refuses the made-up address of the story. */
 export const SUPPLIER = "kaspatest:qpfr6wyqamu5u7rfrp43700f72chrxq57fjauylwc6650jhftk32ql69ad7tt";
-/** The first DAA score a coin of the fake chain can carry; any plausible score would do. */
+/** Where the fake chain starts, months before the deadline of the story; a test moves it on. */
 const DAA_SCORE = 635_000_000n;
+/** u64::MAX, rusty-kaspa's MAX_TX_IN_SEQUENCE_NUM: an input with it waives the lock time. */
+const MAX_SEQUENCE = 2n ** 64n - 1n;
 
 type Output = typeof receiptJson.output;
 
@@ -45,9 +48,30 @@ interface Coin {
 const outpointKey = (outpoint: Coin["outpoint"]) => `${outpoint.transactionId}:${outpoint.index}`;
 
 /**
- * Stands in for a node: the financier starts with one coin, and every submitted transaction is
- * "accepted", so the coins it spends disappear and its outputs can be spent by the next one. It
- * checks no script and no signature: what a node refuses is proven on chain, not here.
+ * The one consensus rule the fake applies, because expiry rests on it and it needs no script
+ * engine: the finality check of rusty-kaspa (tx_validation_in_header_context.rs). A lock time is
+ * over once the chain is PAST it, unless every input waives it. Every lock time used here is a
+ * DAA score, far below the threshold from which it would be a timestamp. The refusal is worded
+ * as client.ts hands a node's answer over.
+ */
+function assertFinalized(transaction: Transaction, daaScore: bigint): void {
+  if (transaction.lockTime === 0n || transaction.lockTime < daaScore) {
+    return;
+  }
+  const waiting = transaction.inputs.findIndex((input) => input.sequence !== MAX_SEQUENCE);
+  if (waiting !== -1) {
+    throw new KaspaClientError(
+      "REJECTED",
+      `Rejected transaction ${transaction.id}: transaction input #${waiting} is not finalized`,
+    );
+  }
+}
+
+/**
+ * Stands in for a node: the financier starts with one coin, and every submitted transaction that
+ * is final at `node.daaScore` is "accepted", so the coins it spends disappear and its outputs can
+ * be spent by the next one. It checks no script and no signature: what a node refuses for those
+ * is proven on chain, not here.
  */
 export function fakeChain(financierSompi: bigint) {
   let coins: Coin[] = [
@@ -60,12 +84,14 @@ export function fakeChain(financierSompi: bigint) {
     },
   ];
   const submitted: Transaction[] = [];
+  const node = { daaScore: DAA_SCORE };
   const client = {
     utxosOf: vi.fn(async (address: string) => {
       const { script } = sdk.payToAddressScript(address);
       return coins.filter((coin) => coin.scriptPublicKey.script === script);
     }),
     submit: vi.fn(async (transaction: Transaction) => {
+      assertFinalized(transaction, node.daaScore);
       const spent = new Set(transaction.inputs.map((input) => outpointKey(input.previousOutpoint)));
       const created = transaction.outputs.map((output, index) => ({
         outpoint: { transactionId: transaction.id, index },
@@ -79,7 +105,7 @@ export function fakeChain(financierSompi: bigint) {
       return transaction.id;
     }),
   };
-  return { client, submitted };
+  return { client, submitted, node };
 }
 
 const addressOf = (scriptPublicKey: Coin["scriptPublicKey"]) =>

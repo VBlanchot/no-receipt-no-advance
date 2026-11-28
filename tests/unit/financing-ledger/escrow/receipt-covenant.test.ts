@@ -18,15 +18,20 @@ const receipt = receiptWith();
 const terms = { financierAddress: FINANCIER, deadline: ONE_HOUR_LATER, network: NETWORK };
 const covenant = receiptCovenant(sdk, receipt, terms);
 
-/** The script built by hand from the same receipt, with the deadline given as a DAA score. */
-const builtWith = (deadlineDaa: bigint) =>
-  buildAdvanceCovenant(sdk, {
+/**
+ * The script built by hand from the same receipt, with the deadline given as a DAA score, and
+ * that score beside it: a refund has to lock on the very number the script holds.
+ */
+const builtWith = (deadlineDaa: bigint) => ({
+  ...buildAdvanceCovenant(sdk, {
     supplierAddress: SUPPLIER,
     advanceSompi: 900_000_000_000n,
     financierAddress: FINANCIER,
     deadlineDaa,
     commitment: receiptCommitment(receipt, testnetAddressScript(sdk, SUPPLIER)),
-  });
+  }),
+  deadlineDaa,
+});
 
 describe("receiptCovenant", () => {
   it("builds the escrow that pays the receipt's supplier the receipt's amount", () => {

@@ -59,7 +59,6 @@ describe("toHttpError", () => {
     ["RECEIPT_MISMATCH", 422],
     ["PAYMENT_NOT_BUILT", 422],
     ["ESCROW_UNFUNDED", 409],
-    ["UNSUPPORTED", 501],
   ] as const)("answers the Kaspa ledger refusal %s with the status %i", (code, status) => {
     const refusal = new KaspaLedgerError(code, "The receipt records a refusal.");
 

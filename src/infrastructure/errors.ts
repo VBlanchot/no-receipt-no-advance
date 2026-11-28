@@ -21,8 +21,6 @@ const HTTP_STATUS = {
   PAYMENT_NOT_BUILT: 422,
   /** The lock is not confirmed yet, or its coin is already spent: the state may still change. */
   ESCROW_UNFUNDED: 409,
-  /** The active ledger does not do this operation at all, whatever the case. */
-  UNSUPPORTED: 501,
   /** The indexer answered, with something that is not what was asked. */
   MALFORMED_RESPONSE: 502,
   /** No node or indexer could be reached, or the node cannot be written to yet. */

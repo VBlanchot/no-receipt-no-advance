@@ -6,13 +6,14 @@
  * - lockFunds       the financier pays the advance, plus a fee margin, to the receipt's escrow
  * - releaseAdvance  that coin leaves through the covenant: one output, the advance, the supplier
  * - repay           the financier remits the supplier's balance, as an ordinary payment
- * - expire          refused: the refund branch cannot be spent with what this call is given
+ * - expire          past the deadline, that coin goes back to the financier by the refund branch
  * - readAnchor      the transaction is read back from the public indexer, like anyone would
  */
 import type { DecisionReceipt, Escrow } from "@/domain/entities";
 import type { CovenantSdk } from "@/financing-ledger/escrow/covenant-script";
 import {
   buildAdvanceSpend,
+  buildRefundSpend,
   type EscrowUtxo,
   type SdkPrivateKey,
   type SdkTransaction,
@@ -53,9 +54,7 @@ type KaspaLedgerErrorCode =
   /** The node shows no coin left by the lock at the escrow address. */
   | "ESCROW_UNFUNDED"
   /** The financier's wallet could not build the payment: not enough funds, or an amount too small. */
-  | "PAYMENT_NOT_BUILT"
-  /** The operation cannot be done honestly by this ledger, so it is not done at all (rule 7). */
-  | "UNSUPPORTED";
+  | "PAYMENT_NOT_BUILT";
 
 /**
  * What this ledger refuses by itself, always before anything is submitted. What the network
@@ -119,7 +118,7 @@ export interface KaspaLedgerDeps<
   readonly client: KaspaClient<Tx, Utxo>;
   /** The indexer, to read a transaction back, and the pause while a lock confirms. */
   readonly web: Web;
-  /** Funds every escrow, signs every advance. Its address is derived, so the two cannot differ. */
+  /** Funds every escrow, signs every advance and refund. Its address is derived from it. */
   readonly financierKey: Key;
   readonly network: Env["KASPA_NETWORK"];
 }
@@ -197,23 +196,13 @@ export class KaspaLedger<
   /**
    * The payload carries the receipt hash, not the commitment: the commitment is already on chain,
    * in the script this spend reveals, and the hash is what /verify recomputes from the receipt
-   * alone. The node would refuse another destination or amount; a receipt that is not the one of
-   * this escrow is refused here first, with a sentence instead of a script error.
+   * alone. The node would refuse another destination or amount.
    */
   async releaseAdvance(escrow: Escrow, receipt: DecisionReceipt): Promise<TxRef> {
-    const covenant = this.covenantOf(receipt, escrow.deadline);
-    if (covenant.p2shAddress !== escrow.address) {
-      throw new KaspaLedgerError(
-        "RECEIPT_MISMATCH",
-        `The receipt does not rebuild the escrow address ${escrow.address}.`,
-      );
-    }
     const { sdk, client, financierKey } = this.deps;
     const spend = {
-      escrowUtxo: await this.lockedCoin(escrow),
-      script: covenant.script,
+      ...(await this.escrowSpend(escrow, receipt)),
       toAddress: receipt.output.supplierAddress,
-      amountSompi: BigInt(receipt.output.advanceSompi),
       payload: encodeAnchorPayload(receiptHash(receipt)),
     };
     return { txid: await client.submit(buildAdvanceSpend(sdk, spend, financierKey)) };
@@ -230,16 +219,18 @@ export class KaspaLedger<
   }
 
   /**
-   * The script has a refund branch, but a pay-to-script-hash coin is spent by revealing its
-   * script, which embeds the receipt commitment, and an escrow alone does not hold it. Refused
-   * rather than faked: the funds stay spendable by the financier after the deadline, with the
-   * script rebuilt from the receipt.
+   * The refund branch of the script. This ledger does not read the clock: the transaction is
+   * locked on the deadline the script holds, and the node refuses it until the chain is past that
+   * score, in its own words (a `KaspaClientError`, code REJECTED). The advance comes back; the
+   * margin locked above it pays the fee, as it would have for the advance.
    */
-  async expire(escrow: Escrow): Promise<TxRef> {
-    throw new KaspaLedgerError(
-      "UNSUPPORTED",
-      `Expiry is not supported in escrow mode "${escrow.mode}" on Kaspa: the refund of ${escrow.address} needs the receipt its script commits to.`,
-    );
+  async expire(escrow: Escrow, receipt: DecisionReceipt): Promise<TxRef> {
+    const { sdk, client, financierKey } = this.deps;
+    const spend = {
+      ...(await this.escrowSpend(escrow, receipt)),
+      toAddress: this.financierAddress,
+    };
+    return { txid: await client.submit(buildRefundSpend(sdk, spend, financierKey)) };
   }
 
   async readAnchor(txid: string): Promise<Anchor | null> {
@@ -254,6 +245,24 @@ export class KaspaLedger<
   async readPayments(txid: string): Promise<readonly Payment[] | null> {
     const transaction = await readTransaction(this.deps.web, txid);
     return transaction === null ? null : paymentsOf(transaction);
+  }
+
+  /**
+   * What either branch needs to take the coin out of an escrow: a pay-to-script-hash coin is
+   * spent by revealing its script, and only the receipt rebuilds it. A receipt that is not the
+   * one of this escrow is refused here, before the node is asked anything, with a sentence
+   * instead of a script error.
+   */
+  private async escrowSpend(escrow: Escrow, receipt: DecisionReceipt) {
+    const { p2shAddress, script, deadlineDaa } = this.covenantOf(receipt, escrow.deadline);
+    if (p2shAddress !== escrow.address) {
+      throw new KaspaLedgerError(
+        "RECEIPT_MISMATCH",
+        `The receipt does not rebuild the escrow address ${escrow.address}.`,
+      );
+    }
+    const amountSompi = BigInt(receipt.output.advanceSompi);
+    return { escrowUtxo: await this.lockedCoin(escrow), script, amountSompi, deadlineDaa };
   }
 
   private covenantOf(receipt: DecisionReceipt, deadline: string) {

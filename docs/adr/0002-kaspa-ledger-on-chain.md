@@ -65,13 +65,26 @@ The debtor has no key in this version: it pays the financier off chain, as it pa
 move. No script enforces the split, and the transaction carries no `AIA1` payload: the call is
 given no receipt, and an anchor of anything else would read back as a receipt hash.
 
-### 6. Expiry is refused, not simulated
+### 6. Expiry spends the refund branch, and the node keeps the clock
 
-The script has a refund branch, but `expire(escrow)` cannot spend it: a pay-to-script-hash coin is
-spent by revealing its script, the script embeds the receipt commitment, and an escrow alone does
-not hold it. The ledger throws `KaspaLedgerError` with code `UNSUPPORTED`. The funds are not lost:
-after the deadline the financier can spend the refund branch with the script rebuilt from the
-receipt. Wiring it needs the receipt in the call, which is a change to the shared contract.
+A pay-to-script-hash coin is spent by revealing its script, and the script embeds the receipt
+commitment. So the contract is `expire(escrow, receipt)`, as for the advance: the ledger rebuilds
+the script from the receipt and refuses a receipt that gives another address (`RECEIPT_MISMATCH`)
+before it asks the node anything.
+
+`buildRefundSpend` then builds one transaction: the escrow coin as only input, one output of the
+advance to the financier, no payload, and the financier's signature followed by `OpFalse`.
+
+- **Lock time.** `tx.lockTime` is the DAA score written in the script, set before signing.
+  `OpCheckLockTimeVerify` fails if the script's deadline is above it, and a node holds a
+  transaction back until its DAA score is past the lock time. The input keeps the sequence the SDK
+  gives it (0): the maximum would waive the lock, and the opcode refuses it.
+- **The ledger does not read the clock.** Submitted early, the refund is refused by the node, and
+  the ledger hands that refusal over as it is (`KaspaClientError`, code `REJECTED`). The workflow
+  checks the calendar deadline first; decision 3 says why the two clocks can differ by a day.
+- **Fee.** The refund returns the advance; the 300 000 sompi locked above it are the fee, as for
+  the advance. For the refund of the test case the SDK works out a minimum of 185 700.
+- **No anchor.** A refund carries no `AIA1` payload: `readAnchor` finds no receipt in it.
 
 ### 7. An anchor is only what the indexer shows as accepted
 
@@ -85,13 +98,17 @@ transaction is accepted, carries one `AIA1` payload, and the indexer says whose 
   and spend builders, with a stand-in commitment and a commitment payload.
 - **Locking twice.** If the answer to a lock is lost, a second call locks a second coin at the
   same address. The first one waits for the deadline.
-- **The refund branch**, as in ADR 0001: never run on chain.
+- **The refund branch**, as in ADR 0001: never run on chain. The refund is built and signed by the
+  real SDK, and the tests submit it to a node held in memory that applies one rule, the finality
+  of a lock time, as read in the rusty-kaspa source. Neither the refusal before the deadline nor
+  the acceptance after it has a txid.
 
 ## Consequences
 
-- A case on Kaspa cannot reach `EXPIRED` through the application yet.
+- A case on Kaspa reaches `EXPIRED` when a node accepts its refund: locked funds that were never
+  advanced go back to the financier once the chain is past the deadline.
 - The financier's wallet must hold the advance and the fee margin, and later the supplier's
   balance: on testnet it also plays the debtor's payment.
 - The README, the UI and the pitch may say that the escrow address commits to the receipt and that
-  the advance carries the receipt hash. They may not say that the split or the expiry is enforced
-  by the chain.
+  the advance carries the receipt hash. They may not say that the split is enforced by the chain,
+  nor that the expiry is proven on testnet: the timelock is in the script, but no txid shows it.

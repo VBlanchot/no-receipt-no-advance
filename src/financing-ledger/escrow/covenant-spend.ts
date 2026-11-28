@@ -1,18 +1,24 @@
 /**
- * The transaction that takes funds out of an escrow through its advance branch.
+ * The transactions that take funds out of an escrow, one per branch of its redeem script: the
+ * advance, and the refund once the deadline has passed.
  *
- * It builds what it is asked for and does not judge it: paying exactly the advance to the
- * supplier is the node's rule, written in the redeem script. That is what lets the on-chain proof
- * hand a node a redirected spend, correctly signed, and record that the node refuses it.
+ * They build what they are asked for and do not judge it: paying exactly the advance to the
+ * supplier, or waiting for the deadline, is the node's rule, written in the redeem script. That
+ * is what lets the on-chain proof hand a node a redirected spend, correctly signed, and record
+ * that the node refuses it.
  */
 import type { SdkScriptPublicKey } from "@/financing-ledger/escrow/covenant-script";
 
 /** The escrow is the only input, so the signature and the checked output both sit at index 0. */
 const ESCROW_INPUT = 0;
-/** The advance branch runs one OpCheckSigVerify; a version 0 input must declare it to afford it. */
-const ADVANCE_SIG_OPS = 1;
+/** Either branch checks one signature; a version 0 input must declare it to afford it. */
+const BRANCH_SIG_OPS = 1;
 /** Nothing is added on top: the fee is what the escrow holds above the single output. */
 const NO_PRIORITY_FEE = 0n;
+/** An anchor is the mark of an advance: a refund carries none, or it would read back as one. */
+const NO_PAYLOAD = "";
+const HEX = 16;
+const HEX_DIGITS_PER_BYTE = 2;
 
 // The part of the vendored Kaspa WASM SDK this module calls. Each signature is copied from
 // vendor/kaspa-wasm/kaspa.d.ts (rusty-kaspa v2.0.1), narrowed to the argument types used here.
@@ -34,6 +40,10 @@ interface SdkTransactionInput {
 /** d.ts:7155 `class Transaction { get inputs(): TransactionInput[]; }` */
 export interface SdkTransaction {
   readonly inputs: SdkTransactionInput[];
+  /** d.ts:7212 `lockTime: bigint;` */
+  lockTime: bigint;
+  /** d.ts:7204 `finalize(): Hash;` recomputes the id, which the setters leave as it was. */
+  finalize(): unknown;
 }
 
 /** d.ts:6190 `class PrivateKey { toPublicKey(): PublicKey; }`, only ever handed back to the SDK. */
@@ -42,8 +52,8 @@ export interface SdkPrivateKey {
 }
 
 export interface SpendSdk<Tx extends SdkTransaction> {
-  /** d.ts:451 `enum Opcodes { OpTrue = 81 }` */
-  readonly Opcodes: { readonly OpTrue: number };
+  /** d.ts:451 `enum Opcodes { OpFalse = 0, OpTrue = 81 }` */
+  readonly Opcodes: { readonly OpFalse: number; readonly OpTrue: number };
   /** d.ts:731 `enum SighashType { All = 0 }` */
   readonly SighashType: { readonly All: number };
   /** d.ts:25 `payToScriptHashScript(redeem_script: HexString | Uint8Array): ScriptPublicKey;` */
@@ -79,12 +89,16 @@ export interface SpendSdk<Tx extends SdkTransaction> {
   ): string;
 }
 
-interface AdvanceSpend {
+/** What leaves the escrow, whatever the branch: one output, and no change. */
+interface EscrowSpend {
   readonly escrowUtxo: EscrowUtxo;
   /** The redeem script of the escrow, as hex: `buildAdvanceCovenant(...).script`. */
   readonly script: string;
   readonly toAddress: string;
   readonly amountSompi: bigint;
+}
+
+interface AdvanceSpend extends EscrowSpend {
   /**
    * `encodeAnchorPayload(receiptHash(receipt))`: the spend is also the anchor of the receipt. The
    * script does not check it (docs/adr/0002-kaspa-ledger-on-chain.md).
@@ -92,34 +106,85 @@ interface AdvanceSpend {
   readonly payload: string;
 }
 
+interface RefundSpend extends EscrowSpend {
+  /** The deadline written in the script: the `deadlineDaa` given to `buildAdvanceCovenant`. */
+  readonly deadlineDaa: bigint;
+}
+
 /**
- * Signed by the financier and ready to submit. A script rebuilt from another receipt hashes to
- * another address: it is refused here, before a node is asked, so "no receipt, no advance" fails
- * with a sentence and not with a script error.
+ * Not signed yet. A script rebuilt from another receipt hashes to another address: it is refused
+ * here, before a node is asked, so "no receipt, no advance" fails with a sentence and not with a
+ * script error.
  */
+function draftSpend<Tx extends SdkTransaction>(
+  sdk: SpendSdk<Tx>,
+  spend: EscrowSpend,
+  payload: string,
+): Tx {
+  if (sdk.payToScriptHashScript(spend.script).script !== spend.escrowUtxo.scriptPublicKey.script) {
+    throw new Error("The redeem script is not the one this escrow was locked with.");
+  }
+  return sdk.createTransaction(
+    [spend.escrowUtxo],
+    [{ address: spend.toAddress, amount: spend.amountSompi }],
+    NO_PRIORITY_FEE,
+    payload,
+    BRANCH_SIG_OPS,
+  );
+}
+
+interface Unlock {
+  /** The redeem script to reveal. */
+  readonly script: string;
+  /** The opcode whose value OpIf pops: OpTrue takes the advance branch, OpFalse the refund. */
+  readonly branch: number;
+}
+
+/** The last step: nothing of the transaction may change once the financier has signed it. */
+function signSpend<Tx extends SdkTransaction>(
+  sdk: SpendSdk<Tx>,
+  tx: Tx,
+  unlock: Unlock,
+  financierKey: SdkPrivateKey,
+): Tx {
+  const input = tx.inputs[ESCROW_INPUT];
+  if (input === undefined) {
+    throw new Error("The SDK built a transaction that does not spend the escrow.");
+  }
+  // SighashType.All: the signature covers the output and the lock time, so it cannot be moved
+  // to another spend.
+  const signature = sdk.createInputSignature(tx, ESCROW_INPUT, financierKey, sdk.SighashType.All);
+  // The signature first, then the branch opcode on top, where OpIf finds it.
+  const selector = unlock.branch.toString(HEX).padStart(HEX_DIGITS_PER_BYTE, "0");
+  input.signatureScript = sdk.payToScriptHashSignatureScript(unlock.script, signature + selector);
+  return tx;
+}
+
+/** Signed by the financier and ready to submit. */
 export function buildAdvanceSpend<Tx extends SdkTransaction>(
   sdk: SpendSdk<Tx>,
   spend: AdvanceSpend,
   financierKey: SdkPrivateKey,
 ): Tx {
-  if (sdk.payToScriptHashScript(spend.script).script !== spend.escrowUtxo.scriptPublicKey.script) {
-    throw new Error("The redeem script is not the one this escrow was locked with.");
-  }
-  const tx = sdk.createTransaction(
-    [spend.escrowUtxo],
-    [{ address: spend.toAddress, amount: spend.amountSompi }],
-    NO_PRIORITY_FEE,
-    spend.payload,
-    ADVANCE_SIG_OPS,
-  );
-  const input = tx.inputs[ESCROW_INPUT];
-  if (input === undefined) {
-    throw new Error("The SDK built a transaction that does not spend the escrow.");
-  }
-  // SighashType.All: the signature covers the output, so it cannot be moved to another spend.
-  const signature = sdk.createInputSignature(tx, ESCROW_INPUT, financierKey, sdk.SighashType.All);
-  // The signature first, then OpTrue on top: OpIf pops it and takes the advance branch.
-  const unlock = signature + sdk.Opcodes.OpTrue.toString(16);
-  input.signatureScript = sdk.payToScriptHashSignatureScript(spend.script, unlock);
-  return tx;
+  const tx = draftSpend(sdk, spend, spend.payload);
+  return signSpend(sdk, tx, { script: spend.script, branch: sdk.Opcodes.OpTrue }, financierKey);
+}
+
+/**
+ * Signed by the financier, and only worth submitting once the chain is past the deadline. The
+ * refund branch runs OpCheckLockTimeVerify: the lock time of the transaction must reach the
+ * deadline of the script, and a node holds such a transaction back until its DAA score is past
+ * that lock time. The sequence `createTransaction` gives the input is its index, never the
+ * maximum that would waive the lock.
+ */
+export function buildRefundSpend<Tx extends SdkTransaction>(
+  sdk: SpendSdk<Tx>,
+  spend: RefundSpend,
+  financierKey: SdkPrivateKey,
+): Tx {
+  const tx = draftSpend(sdk, spend, NO_PAYLOAD);
+  tx.lockTime = spend.deadlineDaa;
+  // The id was computed before the lock time was set, and a node hashes the lock time too.
+  tx.finalize();
+  return signSpend(sdk, tx, { script: spend.script, branch: sdk.Opcodes.OpFalse }, financierKey);
 }

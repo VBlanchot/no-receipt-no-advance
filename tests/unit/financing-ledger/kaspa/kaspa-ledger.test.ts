@@ -1,68 +1,28 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 
 import { Escrow } from "@/domain/entities";
-import { receiptCovenant } from "@/financing-ledger/escrow/receipt-covenant";
 import { KaspaClientError } from "@/financing-ledger/kaspa/client";
 import { KaspaLedger, KaspaLedgerError } from "@/financing-ledger/kaspa/kaspa-ledger";
 import { receiptHash } from "@/financing-ledger/receipt";
 
 import { DEADLINE } from "../../../fixtures/batipro";
+import { FINANCIER, receiptWith, sdk, SUPPLIER } from "../../../fixtures/fake-kaspa";
 import {
-  fakeChain,
-  fakeWeb,
-  FINANCIER,
-  financierKey,
-  NETWORK,
-  receiptWith,
-  sdk,
-  SUPPLIER,
-} from "../../../fixtures/fake-kaspa";
+  ADVANCE,
+  covenant,
+  failure,
+  FEE_MARGIN,
+  funded,
+  MISMATCHES,
+  receipt,
+  scriptOf,
+  WALLET,
+  world,
+} from "../../../fixtures/kaspa-ledger";
 
-const ADVANCE = 900_000_000_000n;
-const FEE_MARGIN = 300_000n;
-const WALLET = 2_000_000_000_000n;
 const SPLIT = { financierSompi: 920_000_000_000n, supplierSompi: 80_000_000_000n };
 const ADVANCE_TXID = "4fb726fb3780e878c713f49d455fa39e1b69e148e12adffe827380a6a81b32a0";
 const ESCROW = "kaspatest:pqkz8zgere662kl04rp5vmgcgsjvsv5ka4wx847w2gpe9aqc2f267jj9v9k9k";
-
-const receipt = receiptWith();
-/** One character of one reason: the smallest change a forger could try. */
-const tampered = receiptWith({ reasons: ["Debtor has no insolvency proceedings on record!"] });
-const covenant = receiptCovenant(sdk, receipt, {
-  financierAddress: FINANCIER,
-  deadline: DEADLINE,
-  network: NETWORK,
-});
-
-const scriptOf = (address: string) => sdk.payToAddressScript(address).script;
-
-/** A ledger on a chain where the financier holds `walletSompi`, and an indexer that knows `known`. */
-function world(walletSompi = WALLET, known: Record<string, unknown> = {}) {
-  const chain = fakeChain(walletSompi);
-  const web = fakeWeb(known);
-  const ledger = new KaspaLedger({
-    sdk,
-    client: chain.client,
-    web,
-    financierKey,
-    network: NETWORK,
-  });
-  return { ...chain, web, ledger };
-}
-
-/** A world where BatiPro's escrow is already funded. */
-async function funded() {
-  const made = world();
-  return { ...made, escrow: await made.ledger.lockFunds(receipt, DEADLINE) };
-}
-
-const failure = (promise: Promise<unknown>) =>
-  promise.then(
-    () => {
-      throw new Error("Expected a refusal.");
-    },
-    (error: unknown) => error,
-  );
 
 describe("KaspaLedger", () => {
   it("fits the vendored SDK as it is typed, with its own keys, transactions and UTXOs", () => {
@@ -181,22 +141,21 @@ describe("KaspaLedger.releaseAdvance", () => {
     expect(submitted[1]?.inputs[0]?.signatureScript?.endsWith(covenant.script)).toBe(true);
   });
 
-  it.each([
-    ["a receipt modified by one character", tampered, {}],
-    ["a receipt for one sompi more", receiptWith({ advanceSompi: "900000000001" }), {}],
-    ["an escrow whose deadline was edited", receipt, { deadline: "2027-01-28T00:00:00Z" }],
-  ])("refuses %s before anything is read or submitted", async (_what, asked, edit) => {
-    const { ledger, escrow, client } = await funded();
-    client.utxosOf.mockClear();
-    client.submit.mockClear();
+  it.each(MISMATCHES)(
+    "refuses %s before anything is read or submitted",
+    async (_what, asked, edit) => {
+      const { ledger, escrow, client } = await funded();
+      client.utxosOf.mockClear();
+      client.submit.mockClear();
 
-    const error = await failure(ledger.releaseAdvance({ ...escrow, ...edit }, asked));
+      const error = await failure(ledger.releaseAdvance({ ...escrow, ...edit }, asked));
 
-    expect(error).toBeInstanceOf(KaspaLedgerError);
-    expect(error).toMatchObject({ code: "RECEIPT_MISMATCH" });
-    expect(client.utxosOf).not.toHaveBeenCalled();
-    expect(client.submit).not.toHaveBeenCalled();
-  });
+      expect(error).toBeInstanceOf(KaspaLedgerError);
+      expect(error).toMatchObject({ code: "RECEIPT_MISMATCH" });
+      expect(client.utxosOf).not.toHaveBeenCalled();
+      expect(client.submit).not.toHaveBeenCalled();
+    },
+  );
 
   it("waits for the lock to reach a block before spending it", async () => {
     const { ledger, escrow, client, web } = await funded();
@@ -275,22 +234,6 @@ describe("KaspaLedger.repay", () => {
 
     expect(error).toBeInstanceOf(KaspaLedgerError);
     expect(error).toMatchObject({ code: "PAYMENT_NOT_BUILT" });
-    expect(client.submit).not.toHaveBeenCalled();
-  });
-});
-
-describe("KaspaLedger.expire", () => {
-  it("refuses instead of pretending: an escrow alone cannot reveal its script", async () => {
-    const { ledger, escrow, client } = await funded();
-    client.utxosOf.mockClear();
-    client.submit.mockClear();
-
-    const error = await failure(ledger.expire(escrow));
-
-    expect(error).toBeInstanceOf(KaspaLedgerError);
-    expect(error).toMatchObject({ code: "UNSUPPORTED" });
-    expect(String(error)).toContain('not supported in escrow mode "covenant"');
-    expect(client.utxosOf).not.toHaveBeenCalled();
     expect(client.submit).not.toHaveBeenCalled();
   });
 });

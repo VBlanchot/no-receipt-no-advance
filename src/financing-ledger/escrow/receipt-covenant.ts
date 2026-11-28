@@ -56,14 +56,19 @@ function deadlineDaaScore(deadline: string, network: string): bigint {
  * The escrow script and address of a receipt. Everything the script enforces comes from the
  * receipt (the supplier, the amount, and every other byte through the commitment); the terms only
  * add who may sign and until when. Pure: the same receipt and terms always give the same address.
+ *
+ * The deadline comes back as the DAA score written in the script: a refund must set its lock time
+ * to that very number, and converting the instant a second time elsewhere could give another.
  */
 export function receiptCovenant(sdk: CovenantSdk, receipt: DecisionReceipt, terms: EscrowTerms) {
   const { supplierAddress, advanceSompi } = receipt.output;
-  return buildAdvanceCovenant(sdk, {
+  const deadlineDaa = deadlineDaaScore(terms.deadline, terms.network);
+  const covenant = buildAdvanceCovenant(sdk, {
     supplierAddress,
     advanceSompi: BigInt(advanceSompi),
     financierAddress: terms.financierAddress,
-    deadlineDaa: deadlineDaaScore(terms.deadline, terms.network),
+    deadlineDaa,
     commitment: receiptCommitment(receipt, testnetAddressScript(sdk, supplierAddress)),
   });
+  return { ...covenant, deadlineDaa };
 }
