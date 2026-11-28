@@ -1,5 +1,6 @@
 /** The business codes of the API error registry, spelled the same: a new one is added there too. */
-type RefusalCode = "DOUBLE_FINANCING" | "GOVERNANCE_REFUSED";
+type RefusalCode =
+  "CASE_NOT_FOUND" | "INVALID_TRANSITION" | "DOUBLE_FINANCING" | "GOVERNANCE_REFUSED";
 
 /**
  * An expected "no", as opposed to a crash. The code is stable: the API layer maps it to an HTTP
