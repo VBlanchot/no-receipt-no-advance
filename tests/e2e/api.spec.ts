@@ -57,7 +57,9 @@ test.describe("with the token", () => {
     expect(again.status()).toBe(409);
   });
 
-  test("runs the large invoice from the human approval to the repayment", async ({ request }) => {
+  test("runs the large invoice from the human approval to a verified receipt", async ({
+    request,
+  }) => {
     const submitted = await request.post("/api/cases", { data: { demoCase: "large" } });
     const { id, status } = await submitted.json();
     const step = async (action: string, data?: object) => {
@@ -84,6 +86,25 @@ test.describe("with the token", () => {
     const repaid = await step("repay", { paidSompi: "500000000000" });
     expect(repaid.body.status).toBe("REPAID");
     expect(Object.keys(repaid.body.txids)).toEqual(["advance", "repayment"]);
+
+    // The receipt in force is the one the human chained: the funds were locked on that one.
+    const { receipt, hash } = repaid.body.receipts[1];
+    const verify = async (data: object) => (await request.post("/api/verify", { data })).json();
+
+    const sound = await verify({ receipt, expectedHash: hash, txid: repaid.body.txids.advance });
+    expect(sound).toMatchObject({
+      verified: true,
+      ledger: { mode: "mock", escrowMode: "payload" },
+    });
+    expect(sound.checks).toHaveLength(6);
+
+    const forged = { ...receipt, output: { ...receipt.output, score: receipt.output.score - 1 } };
+    const refused = await verify({ receipt: forged, expectedHash: hash });
+    const broken = refused.checks.filter(({ ok }: { ok: boolean }) => !ok);
+    expect(refused.verified).toBe(false);
+    expect(broken.map(({ name }: { name: string }) => name)).toEqual(
+      expect.arrayContaining(["receipt-hash", "escrow-address"]),
+    );
   });
 
   test("answers 404 for a case that does not exist", async ({ request }) => {

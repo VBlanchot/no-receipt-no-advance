@@ -129,6 +129,7 @@ describe("FinancingWorkflow.submit", () => {
     expect(submitted).toMatchObject({ status: "APPROVED", invoice: invoice(), txids: {} });
     expect(submitted.receipt.timestamp).toBe(DECIDED_AT);
     expect(workflow.getCase(submitted.id)).toBe(submitted);
+    expect(workflow.findCase(submitted.id)).toBe(submitted);
     expect([...cases.keys()]).toEqual([submitted.id]);
   });
 
@@ -223,7 +224,8 @@ describe("FinancingWorkflow, refused transitions", () => {
     expect(calls).toEqual([]);
   });
 
-  it("answers the same way when an unknown case is read", () => {
+  it("refuses to read an unknown case, and finds none when only asked whether it exists", () => {
+    expect(world().workflow.findCase("case-unknown")).toBeUndefined();
     expect(() => world().workflow.getCase("case-unknown")).toThrow(
       expect.objectContaining(refusal("CASE_NOT_FOUND")),
     );

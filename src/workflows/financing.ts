@@ -110,8 +110,16 @@ export class FinancingWorkflow {
     }
   }
 
+  /**
+   * For a case id that comes from outside, as on a receipt someone asks to verify: there, an
+   * unknown case is an answer to give, not a refusal.
+   */
+  findCase(caseId: string): DecidedCase | undefined {
+    return this.deps.cases.get(caseId);
+  }
+
   getCase(caseId: string): DecidedCase {
-    const found = this.deps.cases.get(caseId);
+    const found = this.findCase(caseId);
     if (found === undefined) {
       throw new Refusal("CASE_NOT_FOUND", `Case ${caseId} does not exist.`);
     }
