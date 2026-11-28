@@ -100,7 +100,7 @@ test.describe("with the token", () => {
       verified: true,
       ledger: { mode: "mock", escrowMode: "payload" },
     });
-    expect(sound.checks).toHaveLength(6);
+    expect(sound.checks).toHaveLength(8);
 
     const forged = { ...receipt, output: { ...receipt.output, score: receipt.output.score - 1 } };
     const refused = await verify({ receipt: forged, expectedHash: hash });

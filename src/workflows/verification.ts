@@ -9,7 +9,8 @@
 import { DecisionReceipt } from "@/domain/entities";
 import { receiptHash, verifyReceipt } from "@/financing-ledger/receipt";
 import type { Payment } from "@/financing-ledger/spend-rules";
-import type { FinancingLedger } from "@/financing-ledger/types";
+import type { Anchor, FinancingLedger } from "@/financing-ledger/types";
+import { chainLink } from "@/workflows/chain-link";
 import type { DecidedCase } from "@/workflows/decision";
 
 export interface Check {
@@ -35,7 +36,10 @@ export interface Records {
 
 const SCHEMA = "receipt-schema";
 const HASH = "receipt-hash";
+const CHAIN = "chain-link";
 const ANCHOR = "anchor";
+const DATE = "anchor-date";
+const ANCHOR_CHECKS = [ANCHOR, DATE];
 const ADDRESS = "escrow-address";
 const FUNDED = "escrow-funded";
 const PAID = "advance-paid";
@@ -63,14 +67,17 @@ function expectedReference(claim: Claim, receipt: DecisionReceipt): Reference[] 
     : [{ label: "the expected hash", matches: verifyReceipt(receipt, expectedHash) }];
 }
 
+/** Every receipt a case issued, oldest first. None for a case that is not on record. */
+function chainOf(onRecord?: DecidedCase): DecisionReceipt[] {
+  return onRecord === undefined ? [] : [...onRecord.previousReceipts, onRecord.receipt];
+}
+
 /** A case on record that holds no receipt under that sequence number does not match either. */
 function recordedReference(receipt: DecisionReceipt, onRecord?: DecidedCase): Reference[] {
   if (onRecord === undefined) {
     return [];
   }
-  const recorded = [...onRecord.previousReceipts, onRecord.receipt].find(
-    ({ seq }) => seq === receipt.seq,
-  );
+  const recorded = chainOf(onRecord).find(({ seq }) => seq === receipt.seq);
   const matches = recorded !== undefined && verifyReceipt(receipt, receiptHash(recorded));
   return [{ label: `the hash of receipt ${receipt.seq} on record for its case`, matches }];
 }
@@ -100,28 +107,55 @@ function hashCheck(claim: Claim, receipt: DecisionReceipt, onRecord?: DecidedCas
     : check(HASH, false, `${recomputed}: it is not ${labels.join(" nor ")}.`);
 }
 
-async function anchorCheck(
+function chainCheck(receipt: DecisionReceipt, onRecord?: DecidedCase): Check {
+  const { ok, detail } = chainLink(receipt, chainOf(onRecord));
+  return check(CHAIN, ok, detail);
+}
+
+/**
+ * The advance is what a receipt allows, so the ledger cannot date it before the receipt was
+ * signed. The date of an anchor that is another receipt's says nothing about this one.
+ */
+function dateCheck(receipt: DecisionReceipt, anchor: Anchor, anchorsIt: boolean): Check {
+  if (!anchorsIt) {
+    return check(
+      DATE,
+      false,
+      `Transaction ${anchor.txid} does not anchor this receipt: its date says nothing about it.`,
+    );
+  }
+  const ok = Date.parse(anchor.anchoredAt) >= Date.parse(receipt.timestamp);
+  return check(
+    DATE,
+    ok,
+    `Anchored ${anchor.anchoredAt}, ${ok ? "not before" : "before"} the receipt was signed (${receipt.timestamp}).`,
+  );
+}
+
+async function anchorChecks(
   ledger: Records["ledger"],
   receipt: DecisionReceipt,
   txid: string | undefined,
-): Promise<Check> {
+): Promise<Check[]> {
   if (txid === undefined) {
-    return check(ANCHOR, false, "No transaction was given and no advance is on record.");
+    return allFailed(ANCHOR_CHECKS, "No transaction was given and no advance is on record.");
   }
   const anchor = await ledger.readAnchor(txid);
   if (anchor === null) {
-    return check(
-      ANCHOR,
-      false,
+    return allFailed(
+      ANCHOR_CHECKS,
       `Transaction ${txid} anchors no receipt on the ${ledger.mode} ledger.`,
     );
   }
   const ok = verifyReceipt(receipt, anchor.receiptHash);
-  return check(
-    ANCHOR,
-    ok,
-    `Transaction ${txid} anchors ${anchor.receiptHash} on the ${ledger.mode} ledger since ${anchor.anchoredAt}: ${ok ? "the hash of this receipt" : "not the hash of this receipt"}.`,
-  );
+  return [
+    check(
+      ANCHOR,
+      ok,
+      `Transaction ${txid} anchors ${anchor.receiptHash} on the ${ledger.mode} ledger since ${anchor.anchoredAt}: ${ok ? "the hash of this receipt" : "not the hash of this receipt"}.`,
+    ),
+    dateCheck(receipt, anchor, ok),
+  ];
 }
 
 /** A payment the ledger has to show. `orMore`: the coin may hold more than what is owed. */
@@ -216,14 +250,15 @@ export async function checkReceipt(records: Records, claim: Claim): Promise<Chec
   const parsed = DecisionReceipt.safeParse(claim.receipt);
   if (!parsed.success) {
     const detail = "This is not a valid nrna/1 decision receipt.";
-    return allFailed([SCHEMA, HASH, ANCHOR, ...ESCROW_CHECKS], detail);
+    return allFailed([SCHEMA, HASH, CHAIN, ...ANCHOR_CHECKS, ...ESCROW_CHECKS], detail);
   }
   const receipt = parsed.data;
   const onRecord = records.findCase(receipt.caseId);
   return [
     check(SCHEMA, true, "A valid nrna/1 decision receipt."),
     hashCheck(claim, receipt, onRecord),
-    await anchorCheck(records.ledger, receipt, claim.txid ?? onRecord?.txids.advance),
+    chainCheck(receipt, onRecord),
+    ...(await anchorChecks(records.ledger, receipt, claim.txid ?? onRecord?.txids.advance)),
     ...(await escrowChecks(records.ledger, receipt, onRecord)),
   ];
 }

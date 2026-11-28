@@ -47,7 +47,9 @@ describe("POST /api/verify", () => {
     expect(body.checks.map(({ name, ok }) => [name, ok])).toEqual([
       ["receipt-schema", true],
       ["receipt-hash", true],
+      ["chain-link", true],
       ["anchor", true],
+      ["anchor-date", true],
       ["escrow-address", true],
       ["escrow-funded", true],
       ["advance-paid", true],
@@ -68,7 +70,13 @@ describe("POST /api/verify", () => {
 
     expect(status).toBe(200);
     expect(body.verified).toBe(false);
-    expect(broken(body)).toEqual(["receipt-hash", "anchor", "escrow-address", "escrow-funded"]);
+    expect(broken(body)).toEqual([
+      "receipt-hash",
+      "anchor",
+      "anchor-date",
+      "escrow-address",
+      "escrow-funded",
+    ]);
   });
 
   it("answers with its broken checks, not a 400, when the receipt no longer fits its schema", async () => {
@@ -78,7 +86,7 @@ describe("POST /api/verify", () => {
 
     expect(status).toBe(200);
     expect(body.verified).toBe(false);
-    expect(broken(body)).toHaveLength(6);
+    expect(broken(body)).toHaveLength(8);
   });
 
   it("finds no funds behind the receipt of a refused case", async () => {
@@ -87,7 +95,13 @@ describe("POST /api/verify", () => {
     const { body } = await verify({ receipt: refused.receipts[0]?.receipt });
 
     expect(body.verified).toBe(false);
-    expect(broken(body)).toEqual(["anchor", "escrow-address", "escrow-funded", "advance-paid"]);
+    expect(broken(body)).toEqual([
+      "anchor",
+      "anchor-date",
+      "escrow-address",
+      "escrow-funded",
+      "advance-paid",
+    ]);
   });
 
   it.each([
