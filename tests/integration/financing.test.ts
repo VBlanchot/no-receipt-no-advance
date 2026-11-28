@@ -26,13 +26,13 @@ function invoice(patch: Record<string, string> = {}): Invoice {
     supplierSiren: BATIPRO_SIREN,
     debtorSiren: GRANDGROUPE_SIREN,
     supplierAddress: BATIPRO_ADDRESS,
-    amount: (10_000n * KAS).toString(),
+    amount: (1_000n * KAS).toString(),
     dueDate: "2027-01-27",
     ...patch,
   });
 }
 
-/** 20 000 KAS: its advance of 18 000 KAS is above the 10 000 KAS a human must approve. */
+/** 20 000 KAS: its advance of 18 000 KAS is above the 1 000 KAS a human must approve. */
 const LARGE = { number: "FA-2026-0043", amount: (20_000n * KAS).toString() };
 
 /** The mock ledger, with a node that the test can take down just before a release. */
@@ -75,25 +75,25 @@ describe("financing lifecycle on the mock ledger", () => {
 
     const submitted = await workflow.submit(invoice(), DOCUMENT_TEXT);
     expect(submitted.status).toBe("APPROVED");
-    expect(submitted.receipt.output.advanceSompi).toBe("900000000000");
+    expect(submitted.receipt.output.advanceSompi).toBe("90000000000");
 
     const advanced = await workflow.advance(submitted.id);
     expect(advanced.status).toBe("ADVANCED");
     expect(advanced.escrow).toMatchObject({
       mode: "payload",
-      amount: 9_000n * KAS,
+      amount: 900n * KAS,
       supplierAddress: BATIPRO_ADDRESS,
       deadline: DEADLINE,
     });
     expect(ledger.paymentsOf(advanced.txids.advance ?? "")).toEqual([
-      { to: BATIPRO_ADDRESS, sompi: 9_000n * KAS },
+      { to: BATIPRO_ADDRESS, sompi: 900n * KAS },
     ]);
 
-    const repaid = await workflow.repay(submitted.id, 10_000n * KAS);
+    const repaid = await workflow.repay(submitted.id, 1_000n * KAS);
     expect(repaid.status).toBe("REPAID");
     expect(ledger.paymentsOf(repaid.txids.repayment ?? "")).toEqual([
-      { to: MOCK_FINANCIER_ADDRESS, sompi: 9_200n * KAS },
-      { to: BATIPRO_ADDRESS, sompi: 800n * KAS },
+      { to: MOCK_FINANCIER_ADDRESS, sompi: 920n * KAS },
+      { to: BATIPRO_ADDRESS, sompi: 80n * KAS },
     ]);
     expectVerifiableChain(repaid);
   });
@@ -122,7 +122,7 @@ describe("financing lifecycle on the mock ledger", () => {
       "Advance rate capped by policy: 10000 bps proposed, 9000 bps applied.",
     );
     expect(ledger.paymentsOf(advanced.txids.advance ?? "")).toEqual([
-      { to: BATIPRO_ADDRESS, sompi: 9_000n * KAS },
+      { to: BATIPRO_ADDRESS, sompi: 900n * KAS },
     ]);
   });
 
@@ -243,7 +243,7 @@ describe("expiry on the mock ledger", () => {
 
     expect(expired.status).toBe("EXPIRED");
     expect(ledger.paymentsOf(expired.txids.expiry ?? "")).toEqual([
-      { to: MOCK_FINANCIER_ADDRESS, sompi: 9_000n * KAS },
+      { to: MOCK_FINANCIER_ADDRESS, sompi: 900n * KAS },
     ]);
     await expect(workflow.advance(id)).rejects.toMatchObject(refusal("INVALID_TRANSITION"));
   });
@@ -255,7 +255,7 @@ describe("expiry on the mock ledger", () => {
 
     expect(advanced.status).toBe("ADVANCED");
     expect(ledger.paymentsOf(advanced.txids.advance ?? "")).toEqual([
-      { to: BATIPRO_ADDRESS, sompi: 9_000n * KAS },
+      { to: BATIPRO_ADDRESS, sompi: 900n * KAS },
     ]);
   });
 });

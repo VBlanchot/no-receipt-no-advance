@@ -85,6 +85,17 @@ describe("the financing service on an empty environment", () => {
     // The seed proposes 100 %: the policy in force advances 90 % of 12 KAS.
     expect(receipt.output.advanceSompi).toBe("1080000000");
   });
+
+  it("holds the large demo invoice for a human: its advance is above the threshold", async () => {
+    const large = demoCase("large");
+    const { workflow } = await buildFinancingService(wiringFor({}).wiring);
+
+    const { status, receipt } = await workflow.submit(large.invoice, large.documentText);
+
+    // 90 % of 5 000 KAS: more than the 1 000 KAS paid without a human.
+    expect(receipt.output.advanceSompi).toBe("450000000000");
+    expect(status).toBe("PENDING_APPROVAL");
+  });
 });
 
 describe("the financing service and the key of its references", () => {

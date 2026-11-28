@@ -79,8 +79,13 @@ describe("CURRENT_POLICY", () => {
     expect(CURRENT_POLICY.financierFeeBps).toBe(200);
   });
 
-  it("asks for a human above its threshold, which stays under its cap per invoice", () => {
+  it("asks for a human above 1 000 KAS, which stays under its cap per invoice", () => {
+    expect(CURRENT_POLICY.approvalThresholdSompi).toBe(1_000n * 100_000_000n);
     expect(CURRENT_POLICY.approvalThresholdSompi).toBeLessThan(CURRENT_POLICY.invoiceCapSompi);
+  });
+
+  it("carries the version of the rules it holds: bumped with the threshold", () => {
+    expect(CURRENT_POLICY.version).toBe(2);
   });
 
   it("knows the demo supplier and its usual address", () => {

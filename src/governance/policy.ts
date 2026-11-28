@@ -24,12 +24,14 @@ export type GovernancePolicy = z.infer<typeof GovernancePolicy>;
 
 /**
  * The rules in force. The supplier is the demo one (LEON GROSSE, "BatiPro" in the story) with a
- * throwaway testnet address. An advance above 10 000 KAS waits for a human; none exceeds 50 000 KAS.
+ * throwaway testnet address. An advance above 1 000 KAS waits for a human; none exceeds 50 000 KAS.
+ * The threshold is sized for the testnet: the large demo invoice has to cross it with an advance
+ * that a faucet-funded wallet can still pay.
  */
 export const CURRENT_POLICY: GovernancePolicy = GovernancePolicy.parse({
-  version: 1,
+  version: 2,
   invoiceCapSompi: 5_000_000_000_000n,
-  approvalThresholdSompi: 1_000_000_000_000n,
+  approvalThresholdSompi: 100_000_000_000n,
   supplierWhitelist: {
     "745420653": "kaspatest:qpfr6wyqamu5u7rfrp43700f72chrxq57fjauylwc6650jhftk32ql69ad7tt",
   },
