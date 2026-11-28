@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { RISK_PROMPT_V1 } from "@/agents/prompts/risk.v1";
-import { fakeProvider } from "@/agents/providers/fake";
 import { ProviderError } from "@/agents/providers/provider";
 import { assessRisk } from "@/agents/risk-agent";
 import { Invoice, RiskAssessment } from "@/domain/entities";
 import { sha256Hex } from "@/financing-ledger/receipt";
 
 import { assessmentJson, invoiceJson } from "../../fixtures/batipro";
+import { fakeProvider } from "../../fixtures/fake-provider";
 import { caseResearch } from "../../fixtures/research";
 
 const HAIKU = { provider: "anthropic", model: "claude-haiku-5-5" };

@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { comparisonInputs } from "@/agents/comparison/inputs";
 import { measureModel } from "@/agents/comparison/measure";
-import { fakeProvider } from "@/agents/providers/fake";
 import { ProviderError } from "@/agents/providers/provider";
 
 import { assessmentJson } from "../../../fixtures/batipro";
 import { companyResearch } from "../../../fixtures/comparison";
+import { fakeProvider } from "../../../fixtures/fake-provider";
 
 const HAIKU = { provider: "anthropic", model: "claude-haiku-5-5" };
 const ANSWER = { text: JSON.stringify(assessmentJson), inputTokens: 10_000, outputTokens: 800 };
