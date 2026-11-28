@@ -31,6 +31,31 @@ test.describe("with the token", () => {
     expect(JSON.stringify(cases)).not.toContain("seedAssessment");
   });
 
+  test("lends no frozen answer to a demo invoice owed by another debtor", async ({ request }) => {
+    const { cases } = await (await request.get("/api/demo-cases")).json();
+    const invoiceOf = (wanted: string) =>
+      cases.find(({ key }: { key: string }) => key === wanted).invoice;
+    // The nominal invoice, granted by its seed, here owed by the debtor in proceedings.
+    const invoice = {
+      ...invoiceOf("nominal"),
+      debtorSiren: invoiceOf("debtor-in-proceedings").debtorSiren,
+    };
+
+    const submitted = await request.post("/api/cases", {
+      data: { invoice, documentText: "INVOICE FA-2026-0042" },
+    });
+    const decided = await submitted.json();
+
+    expect(submitted.status()).toBe(200);
+    expect(decided).toMatchObject({
+      status: "REFUSED",
+      ai: { source: "seed" },
+      decision: { decision: "refuse", advanceSompi: "0" },
+    });
+    expect(decided.decision.reasons).toContain("no seed for this invoice");
+    expect(JSON.stringify(decided)).not.toContain("active large company");
+  });
+
   test("refuses an invoice paid to an unusual address, and reads the case back", async ({
     request,
   }) => {
