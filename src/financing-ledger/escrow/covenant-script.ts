@@ -39,7 +39,7 @@ const PAY_TO_PUBKEY = /^20([0-9a-f]{64})ac$/;
  * Script numbers are signed 64-bit integers. Above 64 bits `addI64` and `addLockTime` keep the
  * low bits without a word, so an unchecked amount could lock a script that pays something else.
  */
-const MAX_SCRIPT_NUMBER = 2n ** 63n - 1n;
+export const MAX_SCRIPT_NUMBER = 2n ** 63n - 1n;
 /**
  * From 500 000 000 000 on, a lock time is a timestamp in milliseconds and no longer a DAA score
  * (LOCK_TIME_THRESHOLD, crypto/txscript/src/lib.rs). A deadline passed in the wrong unit would
@@ -60,7 +60,7 @@ export interface SdkScriptPublicKey {
 }
 
 /** d.ts:7031 `class ScriptBuilder` */
-interface SdkScriptBuilder {
+export interface SdkScriptBuilder {
   /** d.ts:7092 `addData(data: HexString | Uint8Array): ScriptBuilder;` */
   addData(data: string): SdkScriptBuilder;
   /** d.ts:7074 `addOp(op: number): ScriptBuilder;` */
@@ -88,7 +88,10 @@ type OpcodeName =
   | "OpCheckSigVerify"
   | "OpCheckLockTimeVerify"
   | "OpTxOutputCount"
+  | "OpTxInputCount"
   | "OpTxInputIndex"
+  | "OpTxInputAmount"
+  | "OpSub"
   | "OpTxOutputAmount"
   | "OpTxOutputSpk";
 
@@ -123,7 +126,7 @@ interface AdvanceCovenantTerms {
   readonly commitment: string;
 }
 
-interface AdvanceCovenant {
+interface ScriptHashCovenant {
   /** The redeem script, as hex: a spend must reveal it. */
   readonly script: string;
   readonly p2shAddress: string;
@@ -157,6 +160,11 @@ function scriptPublicKeyBytes(scriptPublicKey: SdkScriptPublicKey): string {
   return scriptPublicKey.version.toString(16).padStart(4, "0") + scriptPublicKey.script;
 }
 
+/** What OpTxOutputSpk must find for an output paying this testnet address. */
+export function testnetOutputScript(sdk: CovenantSdk, address: string): string {
+  return scriptPublicKeyBytes(testnetScriptPublicKey(sdk, address));
+}
+
 /** OpCheckSig needs the 32-byte key itself, which only a Schnorr pay-to-pubkey address holds. */
 function schnorrKey(sdk: CovenantSdk, address: string): string {
   const key = PAY_TO_PUBKEY.exec(testnetAddressScript(sdk, address))?.[1];
@@ -168,7 +176,7 @@ function schnorrKey(sdk: CovenantSdk, address: string): string {
   return key;
 }
 
-function assertWithin(name: string, value: bigint, max: bigint): void {
+export function assertWithin(name: string, value: bigint, max: bigint): void {
   if (value <= 0n || value > max) {
     throw new Error(`${name} must be between 1 and ${max}, got ${value}.`);
   }
@@ -181,11 +189,11 @@ function assertWithin(name: string, value: bigint, max: bigint): void {
 export function buildAdvanceCovenant(
   sdk: CovenantSdk,
   terms: AdvanceCovenantTerms,
-): AdvanceCovenant {
+): ScriptHashCovenant {
   const commitment = Hash32.parse(terms.commitment);
   assertWithin("advanceSompi", terms.advanceSompi, MAX_SCRIPT_NUMBER);
   assertWithin("deadlineDaa", terms.deadlineDaa, MAX_DAA_LOCK_TIME);
-  const supplier = scriptPublicKeyBytes(testnetScriptPublicKey(sdk, terms.supplierAddress));
+  const supplier = testnetOutputScript(sdk, terms.supplierAddress);
   const financierKey = schnorrKey(sdk, terms.financierAddress);
   const op = sdk.Opcodes;
 
@@ -214,7 +222,14 @@ export function buildAdvanceCovenant(
     .addData(financierKey)
     .addOp(op.OpCheckSig)
     .addOp(op.OpEndIf);
+  return scriptHashCovenant(sdk, builder);
+}
 
+/** A finished redeem script and the testnet pay-to-script-hash address that locks funds to it. */
+export function scriptHashCovenant(
+  sdk: CovenantSdk,
+  builder: SdkScriptBuilder,
+): ScriptHashCovenant {
   // Every testnet shares one address prefix, so the escrow address does not depend on testnet-N.
   const address = sdk.addressFromScriptPublicKey(
     scriptPublicKeyBytes(builder.createPayToScriptHashScript()),

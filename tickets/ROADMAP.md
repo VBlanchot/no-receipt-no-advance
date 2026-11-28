@@ -22,7 +22,7 @@ that is not a testnet. The remaining risks are small, and each has a guard:
 | --- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
 | 0   | `fix/prompt-injection`     | Ticket 001: steered invoices are held for a human                                                                                            | in review |
 | 1   | `chore/repo-hygiene`       | Node version, private-key guard, Dependabot, stale branches                                                                                  | merged    |
-| 2   | `spike/covenant-repayment` | Prove on testnet that a script can enforce the repayment split (financier: advance + fee, supplier: balance). No-go: an ADR and the fallback | to do     |
+| 2   | `spike/covenant-repayment` | Prove on testnet that a script can enforce the repayment split (financier: advance + fee, supplier: balance). No-go: an ADR and the fallback | go        |
 | 3   | `feat/persistence`         | libSQL (SQLite locally, Turso online): cases, receipts and the double-financing registry survive a restart                                   | to do     |
 | 4   | `feat/roles`               | Pick a role without a login (supplier, financier); the debtor gets a signed `/pay/[token]` link                                              | to do     |
 | 5   | `feat/covenant-repayment`  | The debtor pays the covenant, which splits the funds; the debtor signs the invoice hash (`OpCheckSigFromStack`). Only if step 2 is a go      | to do     |

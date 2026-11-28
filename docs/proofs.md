@@ -181,3 +181,75 @@ A manual run of the application itself, not of a script: the `/demo` page of a l
 ## Verified on the /verify page
 
 The downloaded receipt, pasted into `/verify` of the same server, passed the eight checks against the indexer: schema, hash, chain link, anchor, anchor date, escrow address, escrow funded, advance paid. With one character changed (score 82 to 83), five of the eight failed: hash, anchor, anchor date, escrow address and escrow funded.
+
+# Repayment covenant proof on testnet-10
+
+Written by `scripts/prove-repayment.mjs` from one real run. Every id and every error below was returned by the network; nothing here is typed by hand. To renew it, run the script again.
+
+The debtor pays the invoice to the covenant, and the funds leave in one way only: the financier's share in output 0, the supplier's balance in output 1, nothing else. No key signs any spend below: the script alone tells them apart, and the node accepted only the one that complies.
+
+- **Date:** 2026-11-28T20:41:58.821Z
+- **Network:** testnet-10
+- **Node:** wss://vector-10.kaspa.green/kaspa/testnet-10/wrpc/borsh (kaspad 2.1.0)
+- **Invoice:** 1000000000 sompi, paid in full to the covenant by the lock below (the financier's wallet plays the debtor)
+- **Financier:** `kaspatest:qqr3xu936cyfe6zgmxmp4qaerga9nmxdpfz4jnpxr4c8fk7cm5uk7d6c7uzp9`, owed 820000000 sompi: the advance of 800000000 and the fee that `splitRepayment` computes
+- **Supplier:** `kaspatest:qpfr6wyqamu5u7rfrp43700f72chrxq57fjauylwc6650jhftk32ql69ad7tt`, owed the balance: 179000000 sompi
+- **Miner fee:** 1000000 sompi, fixed by the script and taken from the balance
+- **Commitment:** `d906c1cecd4be31d824c2ea120d231c708063916b238560ed91dcfb3b373b6cd`, the SHA-256 of the text "nrna repayment proof 2026-11-28T20:41:58.821Z". It only makes the address unique to this run.
+
+## The covenant
+
+Address: `kaspatest:pzcr6gndtdkhnyuvlwk7slq0m59gf8v44kdl80j9zgzag5xzk9wm598jc0hqz`
+
+Redeem script, which `buildRepaymentCovenant` rebuilds from the terms above:
+
+```text
+20d906c1cecd4be31d824c2ea120d231c708063916b238560ed91dcfb3b373b6cd75b3519db4529d00c324000020071370b1d6089ce848d9b61a83b91a3a59eccd0a45594c261d7074dbd8dd396fac8800c2040035e0309d51c324000020523d3880eef94e7869186b1f3de9f2b1719814f265de13eec6b547cae95da2a0ac8851c200be044077ef30949c
+```
+
+Locked by [`9426076a549b3faa34a6fd65477e07fe7e622a5d4bb0267a1cb325f502c0f47c`](https://api-tn10.kaspa.org/transactions/9426076a549b3faa34a6fd65477e07fe7e622a5d4bb0267a1cb325f502c0f47c?inputs=true&outputs=true&resolve_previous_outpoints=light).
+
+## Refused: financier short by one sompi, given to the supplier
+
+- **Output 0:** 819999999 sompi to `kaspatest:qqr3xu936cyfe6zgmxmp4qaerga9nmxdpfz4jnpxr4c8fk7cm5uk7d6c7uzp9`
+- **Output 1:** 179000001 sompi to `kaspatest:qpfr6wyqamu5u7rfrp43700f72chrxq57fjauylwc6650jhftk32ql69ad7tt`
+
+Its id would have been `91efb5708fd793527d2352adcf630a5bcd9f609897284dbe639be910b13db488`. The node answered:
+
+```text
+RPC Server (remote error) -> Rejected transaction 91efb5708fd793527d2352adcf630a5bcd9f609897284dbe639be910b13db488: failed to verify the signature script: script ran, but verification failed
+```
+
+## Refused: supplier short by one sompi, given to the miner
+
+- **Output 0:** 820000000 sompi to `kaspatest:qqr3xu936cyfe6zgmxmp4qaerga9nmxdpfz4jnpxr4c8fk7cm5uk7d6c7uzp9`
+- **Output 1:** 178999999 sompi to `kaspatest:qpfr6wyqamu5u7rfrp43700f72chrxq57fjauylwc6650jhftk32ql69ad7tt`
+
+Its id would have been `192282347caf144583803d511beda954cfa27f4fddf48c94fd15498f8a164679`. The node answered:
+
+```text
+RPC Server (remote error) -> Rejected transaction 192282347caf144583803d511beda954cfa27f4fddf48c94fd15498f8a164679: failed to verify the signature script: false stack entry at end of script execution
+```
+
+## Refused: wrong destination: the balance to the financier
+
+- **Output 0:** 820000000 sompi to `kaspatest:qqr3xu936cyfe6zgmxmp4qaerga9nmxdpfz4jnpxr4c8fk7cm5uk7d6c7uzp9`
+- **Output 1:** 179000000 sompi to `kaspatest:qqr3xu936cyfe6zgmxmp4qaerga9nmxdpfz4jnpxr4c8fk7cm5uk7d6c7uzp9`
+
+Its id would have been `c8c0744fc1da6636e085464d77c3c5071397338a8478045c09f6bced0c491235`. The node answered:
+
+```text
+RPC Server (remote error) -> Rejected transaction c8c0744fc1da6636e085464d77c3c5071397338a8478045c09f6bced0c491235: failed to verify the signature script: script ran, but verification failed
+```
+
+## Accepted: compliant split
+
+- **Output 0:** 820000000 sompi to `kaspatest:qqr3xu936cyfe6zgmxmp4qaerga9nmxdpfz4jnpxr4c8fk7cm5uk7d6c7uzp9`
+- **Output 1:** 179000000 sompi to `kaspatest:qpfr6wyqamu5u7rfrp43700f72chrxq57fjauylwc6650jhftk32ql69ad7tt`
+
+Submitted unsigned: [`8de4d490b7bf8528079a680eaf469b0dc6f47d0124d6d7798493b16290c6ca90`](https://api-tn10.kaspa.org/transactions/8de4d490b7bf8528079a680eaf469b0dc6f47d0124d6d7798493b16290c6ca90?inputs=true&outputs=true&resolve_previous_outpoints=light). Read back from the indexer once accepted:
+
+- **Accepting block:** `e6314741496aa45d5154adf3ace0de59fed1cff25ae6759af988f6ce3ec49621`
+- **Spends:** `9426076a549b3faa34a6fd65477e07fe7e622a5d4bb0267a1cb325f502c0f47c`
+- **Output 0:** 820000000 sompi to `kaspatest:qqr3xu936cyfe6zgmxmp4qaerga9nmxdpfz4jnpxr4c8fk7cm5uk7d6c7uzp9`
+- **Output 1:** 179000000 sompi to `kaspatest:qpfr6wyqamu5u7rfrp43700f72chrxq57fjauylwc6650jhftk32ql69ad7tt`

@@ -3,7 +3,12 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 
 import { buildAdvanceCovenant } from "@/financing-ledger/escrow/covenant-script";
-import { buildAdvanceSpend, buildRefundSpend } from "@/financing-ledger/escrow/covenant-spend";
+import {
+  buildAdvanceSpend,
+  buildRefundSpend,
+  buildRepaymentSpend,
+} from "@/financing-ledger/escrow/covenant-spend";
+import { buildRepaymentCovenant } from "@/financing-ledger/escrow/repayment-script";
 import { encodeAnchorPayload } from "@/financing-ledger/protocol";
 
 // The real vendored SDK, offline: only it signs the way a Kaspa node verifies.
@@ -151,5 +156,54 @@ describe("buildRefundSpend", () => {
     const otherReceipt = buildAdvanceCovenant(sdk, { ...terms, commitment: "cd".repeat(32) });
 
     expect(() => refund({ script: otherReceipt.script })).toThrow(/not the one/);
+  });
+});
+
+const repayment = buildRepaymentCovenant(sdk, {
+  financierAddress: FINANCIER,
+  financierSompi: TWO_KAS,
+  supplierAddress: SUPPLIER,
+  minerFeeSompi: FEE_MARGIN,
+  commitment: COMMITMENT,
+});
+/** The debtor paid four KAS: two to the financier, the rest to the supplier less the fee. */
+const paidUtxo = {
+  ...escrowUtxo,
+  amount: 2n * TWO_KAS,
+  scriptPublicKey: sdk.payToScriptHashScript(repayment.script),
+};
+const split = [
+  { address: FINANCIER, amount: TWO_KAS },
+  { address: SUPPLIER, amount: TWO_KAS - FEE_MARGIN },
+];
+const repay = (patch: { script?: string } = {}) =>
+  buildRepaymentSpend(sdk, {
+    escrowUtxo: paidUtxo,
+    script: repayment.script,
+    outputs: split,
+    ...patch,
+  });
+
+describe("buildRepaymentSpend", () => {
+  it("spends the lock into the outputs asked for, in their order, and anchors nothing", () => {
+    const tx = repay();
+
+    expect(tx.inputs).toHaveLength(1);
+    expect(tx.outputs.map((output) => output.value)).toEqual([TWO_KAS, TWO_KAS - FEE_MARGIN]);
+    expect(tx.outputs[1]?.scriptPublicKey.script).toBe(SUPPLIER_SCRIPT);
+    expect(tx.payload).toBe("");
+  });
+
+  it("needs no key: the signature script only reveals the redeem script", () => {
+    const tx = repay();
+
+    expect(tx.inputs[0]?.sigOpCount).toBe(0);
+    expect(tx.inputs[0]?.signatureScript).toBe(
+      `4c${(repayment.script.length / 2).toString(16)}${repayment.script}`,
+    );
+  });
+
+  it("refuses a redeem script that is not the one the lock was made with", () => {
+    expect(() => repay({ script })).toThrow(/not the one/);
   });
 });
