@@ -37,7 +37,9 @@ describe("loadEnv", () => {
   });
 
   it("treats blank values as unset", () => {
-    expect(loadEnv({ LEDGER: "  ", KASPA_NETWORK: "", VANE_URL: " " })).toEqual(loadEnv({}));
+    expect(
+      loadEnv({ LEDGER: "  ", KASPA_NETWORK: "", VANE_URL: " ", AI_PROVIDER: "", AI_MODEL: " " }),
+    ).toEqual(loadEnv({}));
   });
 
   it("reads where Vane runs, which models it uses and how long a search may take", () => {
@@ -60,5 +62,24 @@ describe("loadEnv", () => {
     { VANE_TIMEOUT_MS: "600000" },
   ])("refuses the Vane setting %j", (setting) => {
     expect(() => loadEnv(setting)).toThrow();
+  });
+
+  it("configures no model provider by default: the app runs offline and keyless", () => {
+    expect(loadEnv({})).not.toHaveProperty("AI_PROVIDER");
+    expect(loadEnv({})).not.toHaveProperty("AI_MODEL");
+  });
+
+  it.each(["anthropic", "google", "openai", "mistral", "ollama"])(
+    "accepts the model provider %s with a model id",
+    (provider) => {
+      expect(loadEnv({ AI_PROVIDER: provider, AI_MODEL: "some-model" })).toMatchObject({
+        AI_PROVIDER: provider,
+        AI_MODEL: "some-model",
+      });
+    },
+  );
+
+  it("refuses an unknown model provider", () => {
+    expect(() => loadEnv({ AI_PROVIDER: "acme" })).toThrow();
   });
 });
