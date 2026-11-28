@@ -41,7 +41,8 @@ interface ModelRef {
   readonly name: string;
 }
 
-interface Usage extends TokenUsage {
+/** What one model call cost: the tokens the provider billed and their price in micro-USD. */
+export interface Usage extends TokenUsage {
   readonly costMicroUsd: number;
 }
 

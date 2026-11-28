@@ -154,19 +154,20 @@ function ratesFor(price: ModelPrice, promptTokens: number): Rates {
     : price;
 }
 
-function tokenCount(value: number, name: string): bigint {
+/** A counter (tokens, micro-USD) is whole and never negative: anything else is refused, not rounded. */
+export function wholeCount(value: number, name: string): bigint {
   if (!Number.isSafeInteger(value) || value < 0) {
-    throw new RangeError(`${name} must be a whole, non-negative number of tokens, got ${value}.`);
+    throw new RangeError(`${name} must be a whole, non-negative number, got ${value}.`);
   }
   return BigInt(value);
 }
 
-/** The receipt stores the cost as a JSON integer, which is exact only up to 2^53 - 1. */
-function exactNumber(microUsd: bigint): number {
-  if (microUsd > BigInt(Number.MAX_SAFE_INTEGER)) {
-    throw new RangeError(`A cost of ${microUsd} micro-USD cannot be held as an exact integer.`);
+/** The receipt stores its counters as JSON integers, which are exact only up to 2^53 - 1. */
+export function exactNumber(value: bigint, name: string): number {
+  if (value > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new RangeError(`${name} of ${value} cannot be held as an exact integer.`);
   }
-  return Number(microUsd);
+  return Number(value);
 }
 
 /**
@@ -185,8 +186,8 @@ export function costMicroUsd(call: {
   inputTokens: number;
   outputTokens: number;
 }): number {
-  const inputTokens = tokenCount(call.inputTokens, "inputTokens");
-  const outputTokens = tokenCount(call.outputTokens, "outputTokens");
+  const inputTokens = wholeCount(call.inputTokens, "inputTokens");
+  const outputTokens = wholeCount(call.outputTokens, "outputTokens");
   if (call.provider === LOCAL_PROVIDER) {
     return 0;
   }
@@ -194,5 +195,6 @@ export function costMicroUsd(call: {
   const millionths =
     inputTokens * BigInt(rates.inputMicroUsdPerMTok) +
     outputTokens * BigInt(rates.outputMicroUsdPerMTok);
-  return exactNumber((millionths + TOKENS_PER_PRICE_UNIT - 1n) / TOKENS_PER_PRICE_UNIT);
+  const microUsd = (millionths + TOKENS_PER_PRICE_UNIT - 1n) / TOKENS_PER_PRICE_UNIT;
+  return exactNumber(microUsd, "costMicroUsd");
 }
