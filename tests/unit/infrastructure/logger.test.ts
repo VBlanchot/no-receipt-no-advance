@@ -5,6 +5,7 @@ import { runWithCorrelationId } from "@/infrastructure/request-context";
 
 /** A value that must never be written, whatever the property that holds it. */
 const SECRET = "s3cr3t-value";
+const REDACTED = "[REDACTED]";
 
 /** Stands for stdout: what a log collector would receive, line by line. */
 function captureLogs(category = "test") {
@@ -89,7 +90,7 @@ describe("redaction", () => {
     log.info(fields, "request");
 
     expect(text()).not.toContain(SECRET);
-    expect(text()).toContain("[REDACTED]");
+    expect(text()).toContain(REDACTED);
   });
 
   it("never writes a secret carried by an error", () => {
@@ -100,8 +101,20 @@ describe("redaction", () => {
 
     expect(text()).not.toContain(SECRET);
     expect(entries()[0]).toMatchObject({
-      err: { type: "Error", message: "Provider refused the call", apiKey: "[REDACTED]" },
+      err: { type: "Error", message: "Provider refused the call", apiKey: REDACTED },
     });
+  });
+
+  it.each([
+    ["a string", "disk full", "disk full"],
+    ["an object", { reason: "disk full", token: SECRET }, { reason: "disk full", token: REDACTED }],
+  ])("writes %s thrown in place of an error as it is, redacted", (_case, thrown, written) => {
+    const { log, text, entries } = captureLogs();
+
+    log.error({ err: thrown }, "Request failed");
+
+    expect(text()).not.toContain(SECRET);
+    expect(entries()[0]).toMatchObject({ err: written });
   });
 
   it("keeps what is not sensitive, next to what is", () => {
@@ -122,7 +135,7 @@ describe("redaction", () => {
       usage: { inputTokens: 1200, outputTokens: 80 },
       suspiciousContent: true,
       receivedAt: "2026-11-28T10:00:00.000Z",
-      token: "[REDACTED]",
+      token: REDACTED,
     });
   });
 });

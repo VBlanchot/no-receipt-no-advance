@@ -37,9 +37,13 @@ function redactFields(fields: Fields): Fields {
   );
 }
 
-/** Pino copies the own properties of an error: a provider error may carry the key it was sent. */
-function serializeError(error: Error): Fields {
-  return redactFields({ ...pino.stdSerializers.err(error) });
+/**
+ * Pino copies the own properties of an error: a provider error may carry the key it was sent.
+ * JavaScript can throw anything: a value that is not an Error was already redacted with the other
+ * fields, and spreading it (a string, say) would log it letter by letter.
+ */
+function serializeError(thrown: unknown): unknown {
+  return thrown instanceof Error ? redactFields({ ...pino.stdSerializers.err(thrown) }) : thrown;
 }
 
 function correlationFields(): Fields {
