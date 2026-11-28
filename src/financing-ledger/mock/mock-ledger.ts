@@ -1,0 +1,187 @@
+import { type DecisionReceipt, Escrow } from "@/domain/entities";
+import type { EscrowMode } from "@/domain/enums";
+import { decodeAnchorPayload, encodeAnchorPayload } from "@/financing-ledger/protocol";
+import {
+  canonicalJson,
+  receiptCommitment,
+  receiptHash,
+  sha256Hex,
+} from "@/financing-ledger/receipt";
+import { checkSpend, type Payment, type Spend } from "@/financing-ledger/spend-rules";
+import type { Anchor, FinancingLedger, RepaymentSplit, TxRef } from "@/financing-ledger/types";
+
+/** Mock only: stands for the financier's wallet, which funds every escrow and signs the advance. */
+export const MOCK_FINANCIER_ADDRESS = "kaspatest:mockfinancier";
+
+// "payload", never "covenant" (rule 7): no script enforces anything here. The spend rules are
+// applied by this application code and the receipt hash is recorded as an AIA1 payload, which is
+// exactly what the payload fallback is. The UI shows this next to the ledger mode "mock".
+const MOCK_ESCROW_MODE: EscrowMode = "payload";
+
+const NO_PAYLOAD = "";
+
+type EscrowState = "locked" | "advanced" | "repaid" | "expired";
+
+/** Funds leave an escrow once: what each spend needs the escrow to be, and what it leaves. */
+const STEPS: Record<Spend["kind"], { from: EscrowState; to: EscrowState }> = {
+  advance: { from: "locked", to: "advanced" },
+  repay: { from: "advanced", to: "repaid" },
+  expire: { from: "locked", to: "expired" },
+};
+
+interface Account {
+  readonly escrow: Escrow;
+  state: EscrowState;
+}
+
+interface MockTransaction {
+  readonly payments: readonly Payment[];
+  /** Hex, as a Kaspa transaction carries it. */
+  readonly payload: string;
+  readonly at: string;
+}
+
+/**
+ * Mock only. On Kaspa the supplier script is the scriptPublicKey the SDK derives from the address.
+ * The mock loads no SDK and only needs bytes that are stable for an address, so it hashes it.
+ */
+function mockSupplierScript(address: string): string {
+  return sha256Hex(address);
+}
+
+/**
+ * No receipt, no address: the only way to an escrow address is the commitment of a receipt, as
+ * with the covenant script. The "mockescrow" marker keeps it from passing for a P2SH address.
+ */
+function mockEscrowAddress(receipt: DecisionReceipt): string {
+  const script = mockSupplierScript(receipt.output.supplierAddress);
+  return `kaspatest:mockescrow${receiptCommitment(receipt, script)}`;
+}
+
+/**
+ * As on chain, an id is the hash of what the transaction does. The clock stays out of it, so the
+ * same flow replays to the same ids; an escrow allows each kind once, so two never collide.
+ */
+function txidOf(
+  kind: string,
+  escrowAddress: string,
+  payments: readonly Payment[],
+  payload: string,
+): string {
+  const paid = payments.map(({ to, sompi }) => ({ to, sompi: sompi.toString() }));
+  return sha256Hex(canonicalJson({ kind, escrow: escrowAddress, payments: paid, payload }));
+}
+
+function refused(kind: Spend["kind"], why: string): Error {
+  return new Error(`Spend refused (${kind}): ${why}.`);
+}
+
+/**
+ * The ledger of the tests and of the offline demo: no network, no global state, and time read
+ * from an injected clock. It has no spend rule of its own: every spend is judged by checkSpend.
+ */
+export class MockLedger implements FinancingLedger {
+  readonly mode = "mock";
+  private readonly now: () => Date;
+  private readonly accounts = new Map<string, Account>();
+  private readonly transactions = new Map<string, MockTransaction>();
+
+  constructor(now: () => Date) {
+    this.now = now;
+  }
+
+  async lockFunds(receipt: DecisionReceipt, deadline: string): Promise<Escrow> {
+    if (receipt.output.decision !== "grant") {
+      throw new Error("Lock refused: the receipt records a refusal.");
+    }
+    const address = mockEscrowAddress(receipt);
+    if (this.accounts.has(address)) {
+      throw new Error(`Lock refused: escrow ${address} is already funded.`);
+    }
+    const funding = [{ to: address, sompi: BigInt(receipt.output.advanceSompi) }];
+    const lockTxid = txidOf("lock", address, funding, NO_PAYLOAD);
+    // Parsed before anything is recorded: a zero amount or a malformed deadline locks nothing.
+    const escrow = Escrow.parse({
+      mode: MOCK_ESCROW_MODE,
+      address,
+      lockTxid,
+      amount: receipt.output.advanceSompi,
+      supplierAddress: receipt.output.supplierAddress,
+      deadline,
+    });
+    this.accounts.set(address, { escrow, state: "locked" });
+    this.transactions.set(lockTxid, {
+      payments: funding,
+      payload: NO_PAYLOAD,
+      at: this.now().toISOString(),
+    });
+    return escrow;
+  }
+
+  async releaseAdvance(escrow: Escrow, receipt: DecisionReceipt): Promise<TxRef> {
+    const paid = { to: receipt.output.supplierAddress, sompi: BigInt(receipt.output.advanceSompi) };
+    const spend: Spend = { kind: "advance", payments: [paid], now: this.now() };
+    const account = this.judge(escrow.address, spend);
+    // Destination and amount are judged above; this binds every other byte of the receipt.
+    if (mockEscrowAddress(receipt) !== escrow.address) {
+      throw refused(spend.kind, "the escrow address does not commit to this receipt");
+    }
+    return this.settle(account, spend, encodeAnchorPayload(receiptHash(receipt)));
+  }
+
+  async repay(escrow: Escrow, split: RepaymentSplit): Promise<TxRef> {
+    const payments = [
+      { to: MOCK_FINANCIER_ADDRESS, sompi: split.financierSompi },
+      { to: escrow.supplierAddress, sompi: split.supplierSompi },
+    ];
+    const spend: Spend = { kind: "repay", payments, now: this.now() };
+    return this.settle(this.judge(escrow.address, spend), spend, NO_PAYLOAD);
+  }
+
+  async expire(escrow: Escrow): Promise<TxRef> {
+    const refund = { to: MOCK_FINANCIER_ADDRESS, sompi: escrow.amount };
+    const spend: Spend = { kind: "expire", payments: [refund], now: this.now() };
+    return this.settle(this.judge(escrow.address, spend), spend, NO_PAYLOAD);
+  }
+
+  async readAnchor(txid: string): Promise<Anchor | null> {
+    const transaction = this.transactions.get(txid);
+    const receiptHash = decodeAnchorPayload(transaction?.payload ?? NO_PAYLOAD);
+    if (transaction === undefined || receiptHash === null) {
+      return null;
+    }
+    return { txid, receiptHash, issuerAddress: MOCK_FINANCIER_ADDRESS, anchoredAt: transaction.at };
+  }
+
+  /** Not on FinancingLedger: on Kaspa an explorer answers this. Tests read whom a spend paid. */
+  paymentsOf(txid: string): readonly Payment[] | null {
+    return this.transactions.get(txid)?.payments ?? null;
+  }
+
+  /**
+   * A spend is what the caller proposes; it is judged against the terms recorded at lock, as a
+   * script fixes them on chain. An escrow object edited by the caller therefore changes nothing.
+   */
+  private judge(address: string, spend: Spend): Account {
+    const account = this.accounts.get(address);
+    if (account === undefined) {
+      throw refused(spend.kind, `no funds are locked at ${address}`);
+    }
+    const verdict = checkSpend(account.escrow, MOCK_FINANCIER_ADDRESS, spend);
+    if (!verdict.accepted) {
+      throw refused(spend.kind, verdict.reason);
+    }
+    const { from } = STEPS[spend.kind];
+    if (account.state !== from) {
+      throw refused(spend.kind, `the escrow is ${account.state}, not ${from}`);
+    }
+    return account;
+  }
+
+  private settle(account: Account, spend: Spend, payload: string): TxRef {
+    const txid = txidOf(spend.kind, account.escrow.address, spend.payments, payload);
+    account.state = STEPS[spend.kind].to;
+    this.transactions.set(txid, { payments: spend.payments, payload, at: spend.now.toISOString() });
+    return { txid };
+  }
+}
