@@ -15,7 +15,7 @@ import { FinancingWorkflow } from "../../src/workflows/financing.ts";
 const HMAC_SECRET_BYTES = 32;
 
 /**
- * A company nobody researched: no fact, and a trace that says so with what a trace can hold.
+ * A case nobody researched: no fact, and a trace that says so with what a trace can hold.
  * "cache" because nothing was asked live, and the hash of an empty list of sources, which anyone
  * can recompute: the absence of research is in the inputs the receipt commits to.
  *
@@ -37,9 +37,9 @@ function unresearched(readAt) {
 export function demoWorkflow(ledger, now) {
   /** @type {import("../../src/workflows/decision.ts").AssessRisk} */
   const assess = ({ invoice, documentText }) => {
-    const company = unresearched(now().toISOString());
+    const research = unresearched(now().toISOString());
     return assessRisk(
-      { invoice, documentText, research: { supplier: company, debtor: company } },
+      { invoice, documentText, research },
       { provider: null, seedFor: seedAssessmentFor },
     );
   };

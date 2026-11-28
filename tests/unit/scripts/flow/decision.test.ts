@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { sourcesHash } from "@/agents/research/sources-hash";
 import { DecisionReceipt } from "@/domain/entities";
 import { MockLedger } from "@/financing-ledger/mock/mock-ledger";
-import { canonicalJson, receiptHash, sha256Hex } from "@/financing-ledger/receipt";
+import { canonicalJson, receiptHash } from "@/financing-ledger/receipt";
 import { CURRENT_POLICY, policyHash } from "@/governance/policy";
 import { hashCaseInputs } from "@/workflows/decision";
 
@@ -37,8 +37,8 @@ describe("decideDemoCase", () => {
     expect(inputs.research).toEqual({
       engine: "vane",
       mode: "cache",
-      // One trace for two companies: the hash of their two hashes, each of an empty list.
-      sourcesHash: sha256Hex(canonicalJson([sourcesHash([]), sourcesHash([])])),
+      // No company was researched: the hash anyone recomputes from an empty list of sources.
+      sourcesHash: sourcesHash([]),
       queriedAt: NOW.toISOString(),
     });
     expect(receipt.inputHash).toBe(hashCaseInputs(invoice, inputs));

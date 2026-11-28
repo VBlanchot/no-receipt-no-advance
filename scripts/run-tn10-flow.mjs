@@ -25,7 +25,6 @@ import { fileURLToPath } from "node:url";
 
 import { parseFlowOptions } from "./flow/options.mjs";
 import { NETWORK, offlineChain } from "./proof/chain.mjs";
-import { assertOutsideRepository, loadFinancierKey } from "./proof/inputs.mjs";
 
 const REPOSITORY = fileURLToPath(new URL("../", import.meta.url));
 const DOCS = new URL("../docs/", import.meta.url);
@@ -56,6 +55,8 @@ registerHooks({
 // The vendored Node.js build is CommonJS, so the whole SDK is its default export.
 const { default: sdk } = await import("../vendor/kaspa-wasm/kaspa.js");
 const { connectKaspa } = await import("../src/financing-ledger/kaspa/client.ts");
+const { assertOutsideRepository, loadFinancierKey } =
+  await import("../src/financing-ledger/kaspa/financier-key.ts");
 const { KaspaLedger } = await import("../src/financing-ledger/kaspa/kaspa-ledger.ts");
 const { readAdvance, readRefund, runAdvance, runExpiry } = await import("./flow/onchain.mjs");
 const { receiptJson, renderFlow, withSection } = await import("./flow/report.mjs");
