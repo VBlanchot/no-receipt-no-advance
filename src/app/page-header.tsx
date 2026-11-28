@@ -12,7 +12,7 @@ export function PageHeader({ title, children }: PageHeaderProps) {
   return (
     <header className="pt-10 pb-6">
       <Link href="/" className="font-mono text-xs text-muted underline underline-offset-4">
-        No receipt, no advance
+        ProofPay
       </Link>
       <h1 className="mt-3 text-3xl font-bold">{title}</h1>
       <p className="mt-2 max-w-2xl text-sm text-muted">{children}</p>

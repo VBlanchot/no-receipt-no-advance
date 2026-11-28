@@ -13,7 +13,8 @@ export default function Home() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 p-8">
-      <h1 className="text-4xl font-bold">No receipt, no advance</h1>
+      <h1 className="text-4xl font-bold">ProofPay</h1>
+      <p className="text-lg font-medium">No receipt, no advance.</p>
       <p className="text-muted">
         An SME gets paid today for a 60-day invoice. The AI scores the invoice; on Kaspa the advance
         is locked at a script address derived from the AI decision receipt, and the node only lets

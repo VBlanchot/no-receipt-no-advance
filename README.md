@@ -1,8 +1,8 @@
 <div align="center">
 
-# ⛓️ No receipt, no advance
+# ⛓️ ProofPay
 
-**Invoice factoring on Kaspa, gated by the AI's own decision receipt.**
+**No receipt, no advance: invoice factoring on Kaspa, gated by the AI's own decision receipt.**
 
 _An SME gets paid today for a 60-day invoice. No fund is locked and no advance is paid without the
 receipt of the decision that allows it._
@@ -346,4 +346,4 @@ until the chain is past the deadline.
 
 ---
 
-Built at the "Build AI on Kaspa" hackathon (EPITA, 28/11/2026). **No receipt, no advance.**
+Built at the "Build AI on Kaspa" hackathon (EPITA, 28/11/2026). **ProofPay: no receipt, no advance.**
