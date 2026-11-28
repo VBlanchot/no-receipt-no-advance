@@ -42,7 +42,7 @@ export const researchJson = {
 export const receiptJson = {
   schema: "nrna/1",
   caseId: "case-0001",
-  seq: 0,
+  seq: 1,
   prevReceiptHash: "00".repeat(32),
   timestamp: "2026-11-28T10:00:00Z",
   clientRef: `hmac:${HASH}`,
