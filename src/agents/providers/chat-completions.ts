@@ -7,7 +7,7 @@ import {
   TokenCount,
 } from "@/agents/providers/json-api";
 import { CORE_KEYWORDS, keepKeywords } from "@/agents/providers/json-schema";
-import type { ProviderAdapter } from "@/agents/providers/provider";
+import type { CompletionRequest, ProviderAdapter } from "@/agents/providers/provider";
 
 /**
  * The Chat Completions shape: the same request, the same answer and the same token counters at
@@ -40,6 +40,14 @@ const ChatCompletion = z.object({
 });
 type ChatCompletion = z.infer<typeof ChatCompletion>;
 
+/** A system message, then a user message: the conversation format Ollama takes as well. */
+export function chatMessages(request: CompletionRequest) {
+  return [
+    { role: "system", content: request.system },
+    { role: "user", content: request.user },
+  ];
+}
+
 function chatCompletionsApi(vendor: Vendor): JsonApi<ChatCompletion> {
   return {
     provider: vendor.provider,
@@ -48,10 +56,7 @@ function chatCompletionsApi(vendor: Vendor): JsonApi<ChatCompletion> {
     body: (model, request) => ({
       model,
       ...vendor.stability,
-      messages: [
-        { role: "system", content: request.system },
-        { role: "user", content: request.user },
-      ],
+      messages: chatMessages(request),
       response_format: {
         type: "json_schema",
         json_schema: {

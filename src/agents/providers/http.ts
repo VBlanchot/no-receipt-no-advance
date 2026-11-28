@@ -10,12 +10,12 @@ interface JsonPost {
   /** The provider's own headers. The content type is added here: the body is always JSON. */
   readonly headers: Readonly<Record<string, string>>;
   readonly body: unknown;
-  /** The API key. It is removed from every error message, whoever echoes it. */
-  readonly secret: string;
+  /** The API key, if the server asks for one. It is removed from every error message. */
+  readonly secret: string | undefined;
 }
 
-function redact(message: string, secret: string): string {
-  return message.replaceAll(secret, "[redacted]");
+function redact(message: string, secret: string | undefined): string {
+  return secret === undefined ? message : message.replaceAll(secret, "[redacted]");
 }
 
 /** A body that stops half-way is a network failure too, so it is read inside the same guard. */

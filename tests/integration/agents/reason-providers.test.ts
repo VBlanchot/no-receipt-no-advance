@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { providerFromEnv } from "@/agents/providers/from-env";
 import { reason } from "@/agents/reason";
@@ -106,3 +106,42 @@ describe.each(PROVIDERS)(
     });
   },
 );
+
+describe("reasoning with a local Ollama model, from `.env` to the traced answer", () => {
+  const env = loadEnv({ AI_PROVIDER: "ollama", AI_MODEL: "llama3.1" });
+  const model = { provider: "ollama", name: "llama3.1" };
+
+  function ask(fetchFn: typeof fetch) {
+    return reason({
+      prompt,
+      schema: RiskAssessment,
+      seed,
+      provider: providerFromEnv(env, fetchFn),
+    });
+  }
+
+  it("returns the live assessment with no key, and counts its tokens at no cost", async () => {
+    const answer = {
+      message: { role: "assistant", content: JSON.stringify(assessmentJson) },
+      done_reason: "stop",
+      prompt_eval_count: 10_000,
+      eval_count: 800,
+    };
+
+    expect(await ask(answering(200, answer))).toEqual({
+      output: RiskAssessment.parse(assessmentJson),
+      source: "live",
+      model,
+      usage: { inputTokens: 10_000, outputTokens: 800, costMicroUsd: 0 },
+    });
+  });
+
+  it("falls back to the seed when Ollama is not running, and says why", async () => {
+    const down = vi.fn<typeof fetch>(() => Promise.reject(new TypeError("fetch failed")));
+
+    const result = await ask(down);
+
+    expect(result).toMatchObject({ output: seed, source: "seed-fallback", model });
+    expect(result).toHaveProperty("failure", expect.stringContaining("fetch failed"));
+  });
+});

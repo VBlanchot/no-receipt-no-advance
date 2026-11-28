@@ -12,7 +12,8 @@ import {
 /**
  * The single entry point to a model. Every answer says where it comes from:
  *
- *   seed           no provider is configured: the frozen answer, at no cost
+ *   seed           no provider is chosen, or the chosen one lacks its API key (see
+ *                  providers/from-env.ts): the frozen answer, at no cost
  *   live           the provider answered and the Zod schema accepted the answer
  *   seed-fallback  the provider was asked, or should have been, and the frozen answer is used
  *                  instead; `failure` says why, so a fallback is never silent

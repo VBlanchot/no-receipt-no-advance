@@ -60,16 +60,31 @@ describe("providerFromEnv", () => {
     });
   });
 
-  it.each(["ollama"])(
-    "refuses %s, which has no adapter, instead of silently answering from the seed",
-    (provider) => {
-      const env = loadEnv({ AI_PROVIDER: provider, AI_MODEL: "some-model" });
+  it("builds the Ollama adapter with no key at all: a local model needs none", async () => {
+    const fetchFn = unreachable();
 
-      expect(() => providerFromEnv(env, unreachable())).toThrow(
-        `AI_PROVIDER is ${provider}, which has no adapter.`,
-      );
-    },
-  );
+    const adapter = providerFromEnv(
+      loadEnv({ AI_PROVIDER: "ollama", AI_MODEL: "llama3.1" }),
+      fetchFn,
+    );
+    await adapter?.complete({ system: "s", user: "u", schema: { type: "object" } }).catch(() => 0);
+
+    expect(adapter).toMatchObject({ provider: "ollama", model: "llama3.1" });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(fetchFn.mock.calls[0]?.[0]).toBe("http://localhost:11434/api/chat");
+  });
+
+  it("gives Ollama none of the hosted providers' keys", async () => {
+    const keys = Object.fromEntries(HOSTED.map(({ keyName }) => [keyName, API_KEY]));
+    const fetchFn = unreachable();
+    const env = loadEnv({ AI_PROVIDER: "ollama", AI_MODEL: "llama3.1", ...keys });
+
+    await providerFromEnv(env, fetchFn)
+      ?.complete({ system: "s", user: "u", schema: { type: "object" } })
+      .catch(() => 0);
+
+    expect(JSON.stringify(fetchFn.mock.calls)).not.toContain(API_KEY);
+  });
 });
 
 describe.each(HOSTED)("providerFromEnv, with $provider chosen", (hosted) => {

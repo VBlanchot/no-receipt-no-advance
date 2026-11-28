@@ -18,14 +18,19 @@ import {
 /** A token counter as every API reports it: a whole number, never negative. */
 export const TokenCount = z.int().min(0);
 
-/** What a provider needs to be called: its key, the model to ask, and the fetch to go through. */
-export interface KeyedAccess {
-  readonly apiKey: string;
+/** What any provider needs to be called: the model to ask, and the fetch to go through. */
+export interface ModelAccess {
   readonly model: string;
   readonly fetch: typeof fetch;
 }
 
-type Endpoint = KeyedAccess & {
+/** A hosted provider also needs its key. A local one has none. */
+export interface KeyedAccess extends ModelAccess {
+  readonly apiKey: string;
+}
+
+type Endpoint = ModelAccess & {
+  readonly apiKey?: string;
   readonly url: string;
   /** The headers that carry the key and the API version. The content type is always JSON. */
   readonly headers: Readonly<Record<string, string>>;

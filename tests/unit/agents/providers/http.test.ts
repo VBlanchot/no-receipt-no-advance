@@ -95,6 +95,17 @@ describe("postJson", () => {
 });
 
 describe("postJson, the secret", () => {
+  it("reports a failure as it is when the server takes no key: there is nothing to hide", async () => {
+    const keyless = { ...post, headers: {}, secret: undefined };
+
+    await expect(postJson(answering(404, "model not found"), keyless)).rejects.toThrow(
+      "HTTP 404: model not found",
+    );
+    await expect(postJson(failing(new Error("refused")), keyless)).rejects.toThrow(
+      "The request failed before any answer: Error: refused",
+    );
+  });
+
   it.each([
     ["a network error that quotes it", failing(new Error(`bad header x-api-key: ${SECRET}`))],
     ["an error body that echoes it", answering(401, `{"message":"Invalid key ${SECRET}"}`)],
