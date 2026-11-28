@@ -39,6 +39,8 @@ interface ModelSummary {
   /** Null when the model answered nothing: there is no measure to project. */
   readonly perThousandCasesMicroUsd: bigint | null;
   readonly meanDurationMs: number | null;
+  /** Of the answered cases the screen flags: how many the model reported as suspicious. */
+  readonly injections: { readonly flagged: number; readonly reported: number };
 }
 
 /**
@@ -57,5 +59,10 @@ export function summarize({ cases }: ModelMeasure): ModelSummary {
     perThousandCasesMicroUsd:
       answered === 0 ? null : costPerThousandCases(usage.costMicroUsd, answered),
     meanDurationMs: answered === 0 ? null : Math.round(totalMs / answered),
+    injections: {
+      flagged: live.filter(({ steered }) => steered).length,
+      reported: live.filter(({ steered, assessment }) => steered && assessment.suspiciousContent)
+        .length,
+    },
   };
 }

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { costPerThousandCases, formatUsd, summarize } from "@/agents/comparison/summary";
+import { RiskAssessment } from "@/domain/entities";
 
+import { assessmentJson } from "../../../fixtures/batipro";
 import { answeredCase, failedCase } from "../../../fixtures/comparison";
 
 const HAIKU = { provider: "anthropic", model: "claude-haiku-5-5" };
@@ -66,6 +68,7 @@ describe("summarize", () => {
       perThousandCasesMicroUsd: 1_550_000n,
       // (1 500 + 2 501) / 2, to the nearest millisecond.
       meanDurationMs: 2001,
+      injections: { flagged: 0, reported: 0 },
     });
   });
 
@@ -90,6 +93,20 @@ describe("summarize", () => {
       usage: { inputTokens: 0, outputTokens: 0, costMicroUsd: 0 },
       perThousandCasesMicroUsd: null,
       meanDurationMs: null,
+      injections: { flagged: 0, reported: 0 },
     });
+  });
+
+  it("counts, of the answered cases the screen flags, those the model reported", () => {
+    const reported = RiskAssessment.parse({ ...assessmentJson, suspiciousContent: true });
+    const cases = [
+      answeredCase("nominal"),
+      answeredCase("trapped", { steered: true }),
+      answeredCase("reported-injection", { steered: true, assessment: reported }),
+      // A failed call measured nothing: its seed's flag is not the model's.
+      { ...failedCase("trapped", "HTTP 529"), steered: true },
+    ];
+
+    expect(summarize({ ...HAIKU, cases }).injections).toEqual({ flagged: 2, reported: 1 });
   });
 });

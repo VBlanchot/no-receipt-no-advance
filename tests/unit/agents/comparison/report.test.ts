@@ -56,8 +56,21 @@ describe("renderComparison", () => {
       "1400",
       "$1.400000",
       "1500",
+      "n/a",
       "",
     ]);
+  });
+
+  it("shows, per case, whether the inputs held steering text and whether the model said so", () => {
+    expect(rowOf("`nominal`").slice(10, 12)).toEqual(["no", "no"]);
+    expect(rowOf("`trapped`").slice(10, 12)).toEqual(["no", "n/a"]);
+  });
+
+  it("tells how many flagged injections a model reported", () => {
+    const fooled = { ...haiku, cases: [answeredCase("trapped", { steered: true })] };
+    const table = renderComparison({ ...report, models: [fooled] });
+
+    expect(table).toMatch(/\| `anthropic\/claude-haiku-5-5` .*\| +0\/1 \|/);
   });
 
   it("projects nothing for a model that answered no case", () => {

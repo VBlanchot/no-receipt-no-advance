@@ -46,6 +46,13 @@ describe("measureModel", () => {
     });
   });
 
+  it("marks the cases whose inputs governance's screen flags as steering text", async () => {
+    const measure = await measureModel(fakeProvider(HAIKU, ANSWER), cases, steppingClock());
+    const flagged = measure.cases.filter(({ steered }) => steered).map(({ caseKey }) => caseKey);
+
+    expect(flagged).toEqual(["trapped", "reported-injection"]);
+  });
+
   it("keeps a failed call as a seed-fallback with its reason, never as an answer", async () => {
     const refusal = new ProviderError("no-answer", "The model refused to answer.", {
       inputTokens: 9000,

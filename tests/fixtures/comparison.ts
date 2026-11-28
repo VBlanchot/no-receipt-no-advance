@@ -37,6 +37,7 @@ export function answeredCase(caseKey: string, patch: Partial<CaseMeasure> = {}):
   return {
     caseKey,
     durationMs: 1500,
+    steered: false,
     assessment: RiskAssessment.parse(assessmentJson),
     source: "live",
     model: HAIKU,
