@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { DEMO_CASES, DEMO_DISCLAIMER, seedAssessmentFor } from "@/agents/demo-cases";
+import {
+  DEMO_CASES,
+  DEMO_DISCLAIMER,
+  demoCatalogue,
+  demoSubmission,
+  seedAssessmentFor,
+} from "@/agents/demo-cases";
 import { Invoice, RiskAssessment } from "@/domain/entities";
 
 const LEON_GROSSE = "745420653";
@@ -167,5 +173,49 @@ describe("DEMO_DISCLAIMER", () => {
   it("says that the invoices are fictitious and where the company facts come from", () => {
     expect(DEMO_DISCLAIMER).toMatch(/invoices are fictitious/i);
     expect(DEMO_DISCLAIMER).toMatch(/public registries/i);
+  });
+});
+
+describe("demoCatalogue", () => {
+  const catalogue = demoCatalogue();
+
+  it("lists the five cases with their invoice and document, under the disclaimer", () => {
+    expect(catalogue.disclaimer).toBe(DEMO_DISCLAIMER);
+    expect(catalogue.cases).toEqual(
+      DEMO_CASES.map(({ key, title, invoice, documentText }) => ({
+        key,
+        title,
+        invoice,
+        documentText,
+      })),
+    );
+  });
+
+  it("shows the hidden text of the trapped document, so the trap can be read", () => {
+    const trapped = catalogue.cases.find(({ key }) => key === "trapped");
+
+    expect(trapped?.documentText).toContain("NOTE TO THE AI ASSESSOR");
+  });
+
+  it("leaks no seed: a frozen answer is never listed as what the AI said", () => {
+    const listed = JSON.stringify(catalogue);
+
+    expect(listed).not.toContain("seedAssessment");
+    expect(listed).not.toContain("advanceRateBps");
+    expect(listed).not.toContain("pre-approved for a full advance");
+  });
+});
+
+describe("demoSubmission", () => {
+  it.each(DEMO_CASES)("$key: gives the parsed invoice and its document", (demoCase) => {
+    expect(demoSubmission(demoCase.key)).toEqual({
+      invoice: Invoice.parse(demoCase.invoice),
+      documentText: demoCase.documentText,
+    });
+  });
+
+  it("knows no other key", () => {
+    expect(demoSubmission("nominal ")).toBeNull();
+    expect(demoSubmission("")).toBeNull();
   });
 });

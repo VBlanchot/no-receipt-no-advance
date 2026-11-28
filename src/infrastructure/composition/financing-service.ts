@@ -13,10 +13,12 @@ import { fileCache } from "@/agents/research/research-cache";
 import { loadKaspaSdk, selectLedger } from "@/financing-ledger/index";
 import type { FinancingLedger } from "@/financing-ledger/types";
 import { InvoiceRegistry } from "@/governance/double-financing";
-import { CURRENT_POLICY } from "@/governance/policy";
+import { CURRENT_POLICY, type GovernancePolicy } from "@/governance/policy";
+import { caseView } from "@/infrastructure/case-view";
 import { assessFromEnv, type AssessWiring } from "@/infrastructure/composition/assess";
 import { loadEnv } from "@/infrastructure/config/env";
 import { createLogger } from "@/infrastructure/logger";
+import type { DecidedCase } from "@/workflows/decision";
 import { FinancingWorkflow } from "@/workflows/financing";
 
 const HMAC_SECRET_BYTES = 32;
@@ -25,6 +27,8 @@ export interface FinancingService {
   readonly workflow: FinancingWorkflow;
   /** The ledger the workflow writes to: its mode is shown (rule 7), its anchors are read back. */
   readonly ledger: FinancingLedger;
+  /** The rules every case of this process is decided under: shown next to what they capped. */
+  readonly policy: GovernancePolicy;
 }
 
 /**
@@ -40,9 +44,10 @@ export async function buildFinancingService(wiring: AssessWiring): Promise<Finan
     web: { fetch: fetchImpl, sleep },
     loadSdk: loadKaspaSdk,
   });
+  const policy = CURRENT_POLICY;
   const workflow = new FinancingWorkflow({
     ledger,
-    policy: CURRENT_POLICY,
+    policy,
     assess: assessFromEnv(wiring),
     registry: new InvoiceRegistry(),
     cases: new Map(),
@@ -50,7 +55,7 @@ export async function buildFinancingService(wiring: AssessWiring): Promise<Finan
     now,
     random: randomBytes,
   });
-  return { workflow, ledger };
+  return { workflow, ledger, policy };
 }
 
 declare global {
@@ -86,4 +91,16 @@ export function financingService(): Promise<FinancingService> {
       throw failure;
     });
   return globalThis.nrnaFinancingService;
+}
+
+/**
+ * Runs one step on the service of the process and answers with the case as every route and page
+ * shows it. The single way out for a case, so the ledger, the escrow mode and the rules in force
+ * travel with each answer and no caller can leave them out (rule 7).
+ */
+export async function answerCase(
+  step: (workflow: FinancingWorkflow) => DecidedCase | Promise<DecidedCase>,
+): Promise<ReturnType<typeof caseView>> {
+  const { workflow, ...context } = await financingService();
+  return caseView(await step(workflow), context);
 }

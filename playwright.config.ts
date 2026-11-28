@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
+import { E2E_API_TOKEN } from "./tests/e2e/api-token";
+
 const isCI = Boolean(process.env["CI"]);
 // Not 3000: the Vane search container listens there on developer machines, and
 // reuseExistingServer would silently run the suite against it instead of the app.
@@ -20,7 +22,8 @@ export default defineConfig({
       : `npm run dev -- --port ${E2E_PORT}`,
     url: baseURL,
     reuseExistingServer: !isCI,
-    // E2E always runs on the offline mock ledger, whatever the local .env says.
-    env: { LEDGER: "mock", KASPA_NETWORK: "testnet-10" },
+    // E2E always runs on the offline mock ledger, whatever the local .env says, and with its own
+    // API token: without one the API refuses every request.
+    env: { LEDGER: "mock", KASPA_NETWORK: "testnet-10", API_TOKEN: E2E_API_TOKEN },
   },
 });

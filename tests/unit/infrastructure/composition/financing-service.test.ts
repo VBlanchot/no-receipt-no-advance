@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { financingService } from "@/infrastructure/composition/financing-service";
+import { CURRENT_POLICY } from "@/governance/policy";
+import { answerCase, financingService } from "@/infrastructure/composition/financing-service";
 
 import { demoCase } from "../../../fixtures/composition";
 
@@ -73,5 +74,32 @@ describe("financingService, the service of the process", () => {
     vi.stubEnv("KASPA_NETWORK", "mainnet");
 
     await expect(financingService()).rejects.toThrow(/Testnet only/);
+  });
+});
+
+describe("answerCase, the way out of every case", () => {
+  it("runs the step on the service of the process, under the policy in force", async () => {
+    const view = await answerCase((workflow) =>
+      workflow.submit(nominal.invoice, nominal.documentText),
+    );
+    const { workflow, policy } = await financingService();
+
+    expect(policy).toBe(CURRENT_POLICY);
+    expect(view.governance.version).toBe(CURRENT_POLICY.version);
+    expect(workflow.getCase(view.id).status).toBe(view.status);
+  });
+
+  it("always says which ledger and which escrow mode the case runs on", async () => {
+    const view = await answerCase((workflow) =>
+      workflow.submit(nominal.invoice, nominal.documentText),
+    );
+
+    expect(view.ledger).toEqual({ mode: "mock", escrowMode: "payload" });
+  });
+
+  it("lets a refusal of the step through, with its code", async () => {
+    await expect(answerCase((workflow) => workflow.getCase("case-unknown"))).rejects.toMatchObject({
+      code: "CASE_NOT_FOUND",
+    });
   });
 });

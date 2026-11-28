@@ -1,4 +1,4 @@
-import type { Invoice, RiskAssessment } from "@/domain/entities";
+import { Invoice, type RiskAssessment } from "@/domain/entities";
 
 /**
  * The five invoices of the demo, with the frozen answer ("seed") the risk agent gives for each
@@ -207,4 +207,28 @@ export function seedAssessmentFor(
       demo.invoice.number === invoice.number,
   );
   return known?.seedAssessment ?? NO_SEED;
+}
+
+/**
+ * What a visitor sees of the demo before any decision exists: the invoices and their documents.
+ * The seeds stay out: listed here, a frozen answer would pass for what the AI said.
+ */
+export function demoCatalogue() {
+  return {
+    disclaimer: DEMO_DISCLAIMER,
+    cases: DEMO_CASES.map(({ key, title, invoice, documentText }) => ({
+      key,
+      title,
+      invoice,
+      documentText,
+    })),
+  };
+}
+
+/** A demo case as it is submitted, so the demo needs no typing. Null for a key it does not know. */
+export function demoSubmission(key: string): { invoice: Invoice; documentText: string } | null {
+  const demo = DEMO_CASES.find((one) => one.key === key);
+  return demo === undefined
+    ? null
+    : { invoice: Invoice.parse(demo.invoice), documentText: demo.documentText };
 }

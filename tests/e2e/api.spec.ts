@@ -1,0 +1,66 @@
+// The API as Next.js really serves it: routing, dynamic segments, authentication and JSON, on the
+// offline mock ledger. Each demo invoice can be financed once per server, so every spec file
+// keeps to its own demo cases: this one uses "debtor-in-proceedings".
+import { expect, test } from "@playwright/test";
+
+import { E2E_API_TOKEN } from "./api-token";
+
+const authorization = `Bearer ${E2E_API_TOKEN}`;
+
+test.describe("without a token", () => {
+  test("every case route answers 401 in the single error format", async ({ request }) => {
+    const refused = await request.post("/api/cases", { data: { demoCase: "nominal" } });
+
+    expect(refused.status()).toBe(401);
+    expect(await refused.json()).toMatchObject({
+      error: { code: "UNAUTHENTICATED", correlationId: refused.headers()["x-correlation-id"] },
+    });
+  });
+});
+
+test.describe("with the token", () => {
+  test.use({ extraHTTPHeaders: { authorization } });
+
+  test("lists the demo invoices without their frozen answers", async ({ request }) => {
+    const listed = await request.get("/api/demo-cases");
+    const { disclaimer, cases } = await listed.json();
+
+    expect(listed.status()).toBe(200);
+    expect(disclaimer).toContain("fictitious");
+    expect(cases).toHaveLength(5);
+    expect(JSON.stringify(cases)).not.toContain("seedAssessment");
+  });
+
+  test("refuses the invoice of a debtor in proceedings, and reads the case back", async ({
+    request,
+  }) => {
+    const submitted = await request.post("/api/cases", {
+      data: { demoCase: "debtor-in-proceedings" },
+    });
+    const decided = await submitted.json();
+
+    expect(submitted.status()).toBe(200);
+    expect(decided).toMatchObject({
+      status: "REFUSED",
+      ledger: { mode: "mock", escrowMode: "payload" },
+      ai: { source: "seed" },
+      research: { mode: "cache" },
+      decision: { decision: "refuse", advanceSompi: "0" },
+    });
+
+    const found = await request.get(`/api/cases/${decided.id}`);
+    expect(await found.json()).toEqual(decided);
+
+    const again = await request.post("/api/cases", {
+      data: { demoCase: "debtor-in-proceedings" },
+    });
+    expect(again.status()).toBe(409);
+  });
+
+  test("answers 404 for a case that does not exist", async ({ request }) => {
+    const missing = await request.get("/api/cases/case-0000000000000000");
+
+    expect(missing.status()).toBe(404);
+    expect(await missing.json()).toMatchObject({ error: { code: "CASE_NOT_FOUND" } });
+  });
+});
