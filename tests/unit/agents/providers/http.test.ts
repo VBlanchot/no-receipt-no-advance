@@ -5,7 +5,7 @@ import { postJson } from "@/agents/providers/http";
 const SECRET = "sk-test-0123456789";
 const post = {
   url: "https://api.example.test/v1/answer",
-  headers: { authorization: `Bearer ${SECRET}`, "content-type": "application/json" },
+  headers: { authorization: `Bearer ${SECRET}` },
   body: { question: "ça va ?" },
   secret: SECRET,
 };
@@ -19,7 +19,7 @@ function failing(error: unknown) {
 }
 
 describe("postJson", () => {
-  it("posts the body as JSON, with the headers and a time limit, and returns the parsed answer", async () => {
+  it("posts the body as JSON, with a time limit, and returns the parsed answer", async () => {
     const fetchFn = answering(200, '{"answer":42}');
 
     expect(await postJson(fetchFn, post)).toEqual({ answer: 42 });
@@ -27,9 +27,20 @@ describe("postJson", () => {
     expect(fetchFn).toHaveBeenCalledTimes(1);
     const [url, init] = fetchFn.mock.calls[0] ?? [];
     expect(url).toBe(post.url);
-    expect(init).toMatchObject({ method: "POST", headers: post.headers });
+    expect(init).toMatchObject({ method: "POST" });
     expect(init?.body).toBe('{"question":"ça va ?"}');
     expect(init?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("sends the caller's headers and declares the body as JSON itself", async () => {
+    const fetchFn = answering(200, "{}");
+
+    await postJson(fetchFn, post);
+
+    expect(fetchFn.mock.calls[0]?.[1]?.headers).toEqual({
+      authorization: `Bearer ${SECRET}`,
+      "content-type": "application/json",
+    });
   });
 
   it.each([400, 401, 429, 500, 529])("fails with the status on HTTP %d", async (status) => {

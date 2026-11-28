@@ -1,14 +1,13 @@
 import { z } from "zod";
 
-import { postJson } from "@/agents/providers/http";
-import { keepKeywords } from "@/agents/providers/json-schema";
 import {
-  type Completion,
-  type CompletionRequest,
-  type ProviderAdapter,
-  ProviderError,
-  type TokenUsage,
-} from "@/agents/providers/provider";
+  type JsonApi,
+  jsonApiProvider,
+  type KeyedAccess,
+  TokenCount,
+} from "@/agents/providers/json-api";
+import { CORE_KEYWORDS, keepKeywords } from "@/agents/providers/json-schema";
+import type { CompletionRequest, ProviderAdapter } from "@/agents/providers/provider";
 
 /**
  * Anthropic Messages API over plain fetch: one request, one JSON answer constrained by a schema.
@@ -24,17 +23,8 @@ const API_VERSION = "2026-10-21";
  */
 const MAX_OUTPUT_TOKENS = 16_000;
 /** What the structured-outputs guide lists as supported, limited to what our schemas use. */
-const SUPPORTED_KEYWORDS = new Set([
-  "type",
-  "properties",
-  "required",
-  "additionalProperties",
-  "items",
-  "enum",
-  "format",
-]);
+const SUPPORTED_KEYWORDS = new Set([...CORE_KEYWORDS, "additionalProperties", "format"]);
 
-const TokenCount = z.int().min(0);
 const MessagesResponse = z.object({
   content: z.array(z.object({ type: z.string(), text: z.string().optional() })),
   stop_reason: z.string().nullable(),
@@ -46,12 +36,6 @@ const MessagesResponse = z.object({
   }),
 });
 type MessagesResponse = z.infer<typeof MessagesResponse>;
-
-interface AnthropicConfig {
-  readonly apiKey: string;
-  readonly model: string;
-  readonly fetch: typeof fetch;
-}
 
 /**
  * No temperature, top_p or top_k: this API version answers 400 to them. The answer is kept stable
@@ -71,45 +55,27 @@ function requestBody(model: string, request: CompletionRequest) {
   };
 }
 
-/** The prompt is every input token, cache writes and reads included: that sum sets the price tier. */
-function tokensOf(usage: MessagesResponse["usage"]): TokenUsage {
-  const cached = (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0);
-  return { inputTokens: usage.input_tokens + cached, outputTokens: usage.output_tokens };
-}
+const MESSAGES_API: JsonApi<MessagesResponse> = {
+  provider: "anthropic",
+  finished: "end_turn",
+  response: MessagesResponse,
+  body: requestBody,
+  answer({ content, stop_reason: stopReason, usage }) {
+    // The prompt is every input token, cache writes and reads included: that sum sets the price tier.
+    const cached = (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0);
+    return {
+      // By type, not by position: the answer can start with thinking blocks.
+      text: content.find((block) => block.type === "text")?.text,
+      stopReason,
+      tokens: { inputTokens: usage.input_tokens + cached, outputTokens: usage.output_tokens },
+    };
+  },
+};
 
-function completionOf(body: unknown): Completion {
-  const message = MessagesResponse.safeParse(body);
-  if (!message.success) {
-    throw new ProviderError("malformed", "The response is not a Messages API message.");
-  }
-  const { content, stop_reason: stopReason, usage } = message.data;
-  const tokens = tokensOf(usage);
-  // By type, not by position: the answer can start with thinking blocks.
-  const text = content.find((block) => block.type === "text")?.text;
-  // "refusal" and "max_tokens" answer HTTP 200 with a text that may not follow the schema.
-  if (stopReason !== "end_turn" || text === undefined) {
-    const reason = `The model gave no complete answer (stop_reason: ${stopReason}).`;
-    throw new ProviderError("no-answer", reason, tokens);
-  }
-  return { text, ...tokens };
-}
-
-export function anthropicProvider(config: AnthropicConfig): ProviderAdapter {
-  return {
-    provider: "anthropic",
-    model: config.model,
-    async complete(request) {
-      const body = await postJson(config.fetch, {
-        url: MESSAGES_URL,
-        headers: {
-          "x-api-key": config.apiKey,
-          "anthropic-version": API_VERSION,
-          "content-type": "application/json",
-        },
-        body: requestBody(config.model, request),
-        secret: config.apiKey,
-      });
-      return completionOf(body);
-    },
-  };
+export function anthropicProvider(access: KeyedAccess): ProviderAdapter {
+  return jsonApiProvider(MESSAGES_API, {
+    ...access,
+    url: MESSAGES_URL,
+    headers: { "x-api-key": access.apiKey, "anthropic-version": API_VERSION },
+  });
 }

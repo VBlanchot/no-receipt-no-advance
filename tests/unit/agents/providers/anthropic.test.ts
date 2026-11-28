@@ -1,17 +1,19 @@
-import { describe, expect, it, vi } from "vitest";
-import { z } from "zod";
+import { describe, expect, it } from "vitest";
 
 import { anthropicProvider } from "@/agents/providers/anthropic";
 import { RiskAssessment } from "@/domain/entities";
 
 import { assessmentJson } from "../../../fixtures/batipro";
+import {
+  answering,
+  itFailsLikeEveryAdapter,
+  itNeverShowsTheKey,
+  keywordsOf,
+  request,
+  sentBy,
+} from "../../../fixtures/provider-call";
 
 const API_KEY = "sk-ant-test-0123456789";
-const request = {
-  system: "You assess invoices.",
-  user: "Invoice FA-2026-0042, 10 000 KAS.",
-  schema: z.toJSONSchema(RiskAssessment),
-};
 
 /** The documented Messages API answer (EXTERNAL-APIS.md, section 4.1), carrying our JSON. */
 function message(patch: Record<string, unknown> = {}) {
@@ -35,35 +37,12 @@ function message(patch: Record<string, unknown> = {}) {
   };
 }
 
-function answering(status: number, body: unknown) {
-  return vi.fn<typeof fetch>(() => Promise.resolve(new Response(JSON.stringify(body), { status })));
-}
-
 function haiku(fetchFn: typeof fetch) {
   return anthropicProvider({ apiKey: API_KEY, model: "claude-haiku-5-5", fetch: fetchFn });
 }
 
-/** Every keyword used anywhere in a JSON Schema, property names excluded. */
-function keywordsOf(schema: unknown): string[] {
-  if (typeof schema !== "object" || schema === null) {
-    return [];
-  }
-  const { properties = {}, items, ...rest } = schema as Record<string, unknown>;
-  return [
-    ...Object.keys(rest),
-    ...("properties" in schema ? ["properties"] : []),
-    ...Object.values(properties as object).flatMap(keywordsOf),
-    ...(items === undefined ? [] : ["items", ...keywordsOf(items)]),
-  ];
-}
-
 describe("anthropicProvider, the request", () => {
-  async function sentBody() {
-    const fetchFn = answering(200, message());
-    await haiku(fetchFn).complete(request);
-    const [url, init] = fetchFn.mock.calls[0] ?? [];
-    return { url, init, body: JSON.parse(String(init?.body)) as Record<string, unknown> };
-  }
+  const sentBody = () => sentBy(haiku, message());
 
   it("names the provider and the model it is bound to", () => {
     expect(haiku(answering(200, message()))).toMatchObject({
@@ -123,7 +102,7 @@ describe("anthropicProvider, the request", () => {
     expect(keywordsOf(request.schema)).toEqual(
       expect.arrayContaining(["minimum", "maximum", "minLength", "pattern", "$schema"]),
     );
-    expect([...new Set(keywordsOf(format.schema))].sort()).toEqual([
+    expect(keywordsOf(format.schema)).toEqual([
       "additionalProperties",
       "enum",
       "format",
@@ -208,19 +187,12 @@ describe("anthropicProvider, failures", () => {
     });
   });
 
-  it("fails as malformed when the body is not JSON", async () => {
-    const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response("<html>502</html>")));
-
-    await expect(haiku(fetchFn).complete(request)).rejects.toMatchObject({ kind: "malformed" });
-  });
-
   it.each([
     ["no usage", message({ usage: undefined })],
     ["a negative token count", message({ usage: { input_tokens: -1, output_tokens: 3 } })],
     ["a fractional token count", message({ usage: { input_tokens: 1.5, output_tokens: 3 } })],
     ["no content", message({ content: undefined })],
     ["another API's shape", { choices: [{ message: { content: "{}" } }] }],
-    ["a JSON null", null],
   ])("fails as malformed on a 2xx body with %s", async (_case, body) => {
     await expect(haiku(answering(200, body)).complete(request)).rejects.toMatchObject({
       name: "ProviderError",
@@ -242,21 +214,6 @@ describe("anthropicProvider, failures", () => {
     });
   });
 
-  it("fails as a network error when the API cannot be reached", async () => {
-    const fetchFn = vi.fn<typeof fetch>(() => Promise.reject(new TypeError("fetch failed")));
-
-    await expect(haiku(fetchFn).complete(request)).rejects.toMatchObject({ kind: "network" });
-  });
-
-  it.each([
-    ["a network error", () => Promise.reject(new Error(`connect failed, x-api-key=${API_KEY}`))],
-    ["an error body", () => Promise.resolve(new Response(`key ${API_KEY}`, { status: 401 }))],
-  ])("never shows the API key in %s", async (_case, respond) => {
-    const failure: unknown = await haiku(vi.fn<typeof fetch>(respond))
-      .complete(request)
-      .catch((error: unknown) => error);
-
-    expect(failure).toBeInstanceOf(Error);
-    expect(`${String(failure)} ${String((failure as Error).stack)}`).not.toContain(API_KEY);
-  });
+  itFailsLikeEveryAdapter(haiku);
+  itNeverShowsTheKey(haiku, API_KEY);
 });

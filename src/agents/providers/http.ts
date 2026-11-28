@@ -7,6 +7,7 @@ const ERROR_BODY_CHARS = 300;
 
 interface JsonPost {
   readonly url: string;
+  /** The provider's own headers. The content type is added here: the body is always JSON. */
   readonly headers: Readonly<Record<string, string>>;
   readonly body: unknown;
   /** The API key. It is removed from every error message, whoever echoes it. */
@@ -22,7 +23,7 @@ async function exchange(fetchFn: typeof fetch, post: JsonPost) {
   try {
     const response = await fetchFn(post.url, {
       method: "POST",
-      headers: post.headers,
+      headers: { ...post.headers, "content-type": "application/json" },
       body: JSON.stringify(post.body),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });

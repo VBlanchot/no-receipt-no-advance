@@ -1,5 +1,11 @@
 import type { JsonSchema } from "@/agents/providers/provider";
 
+/**
+ * The keywords every provider shows in its structured-output guide. An adapter starts from these
+ * and adds only what its own API documents.
+ */
+export const CORE_KEYWORDS = ["type", "properties", "required", "items", "enum"] as const;
+
 function isSchema(value: unknown): value is JsonSchema {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
