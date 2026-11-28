@@ -35,7 +35,9 @@ receipt of the decision that allows it._
 - [🔗 Going on-chain (testnet): the covenant proof](#-going-on-chain-testnet-the-covenant-proof)
 - [🏗️ Architecture](#️-architecture)
 - [🔄 Lifecycle](#-lifecycle)
+- [🛡️ Rules enforced in code](#️-rules-enforced-in-code)
 - [📜 Scripts](#-scripts)
+- [🧱 Stack](#-stack)
 
 ## 🎯 The pitch
 
@@ -215,16 +217,58 @@ ledger differs on the last two, as
 chain and the financier's wallet sends the supplier its balance, with no script enforcing the
 split; and the expiry is refused as unsupported instead of being simulated.
 
+## 🛡️ Rules enforced in code
+
+| Rule                               | Invariant                                                                                                  | Mechanism                                                                                                                                                                          |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No receipt, no advance             | Funds are locked for a receipt only, at an address derived from it; a refusal locks nothing                | `lockFunds(receipt, deadline)` in [`types.ts`](src/financing-ledger/types.ts), `receiptCovenant` in [`receipt-covenant.ts`](src/financing-ledger/escrow/receipt-covenant.ts)       |
+| The advance follows the receipt    | Exactly the receipt amount, to the receipt's supplier, or the spend is refused                             | On Kaspa the script of [`covenant-script.ts`](src/financing-ledger/escrow/covenant-script.ts); on the mock `checkSpend` in [`spend-rules.ts`](src/financing-ledger/spend-rules.ts) |
+| No business rule in a prompt       | The model's rate is a proposal; the advance is computed from the policy                                    | `decideAdvance` in [`advance.ts`](src/governance/advance.ts); the rules are data in [`policy.ts`](src/governance/policy.ts), and their hash is in every receipt                    |
+| Usual address, single financing    | An advance never leaves for an address the supplier is not known at; an invoice opens one case             | `supplierWhitelist` in [`policy.ts`](src/governance/policy.ts), `InvoiceRegistry` in [`double-financing.ts`](src/governance/double-financing.ts)                                   |
+| A human above the threshold        | A large advance, or content the model flags as suspicious, waits for an approval that chains a new receipt | [`advance.ts`](src/governance/advance.ts), `buildReceipt` and `assertChained` in [`receipt.ts`](src/financing-ledger/receipt.ts)                                                   |
+| No floating-point money            | Amounts are `bigint` sompi, decimal strings in JSON                                                        | `Sompi` in [`entities.ts`](src/domain/entities.ts); `parseFloat` is banned in [`eslint.config.mjs`](eslint.config.mjs)                                                             |
+| No API route without `apiHandler`  | Every route checks the bearer token, validates its input and answers one error format                      | [`api-handler.ts`](src/infrastructure/api-handler.ts), [`errors.ts`](src/infrastructure/errors.ts)                                                                                 |
+| No personal data in clear          | A receipt names a client by HMAC only, and its inputs by a salted hash                                     | `hmacRef` and `hashInputs` in [`receipt.ts`](src/financing-ledger/receipt.ts), the only module that hashes                                                                         |
+| Testnet only                       | A network that is not `testnet-N` stops the start; only `kaspatest:` addresses enter a case                | [`env.ts`](src/infrastructure/config/env.ts), `TestnetAddress` in [`entities.ts`](src/domain/entities.ts)                                                                          |
+| No secrets in the repo             | The financier's key is a file, refused when it sits inside the repository                                  | `assertOutsideRepository` in [`financier-key.ts`](src/financing-ledger/kaspa/financier-key.ts); [`.env.example`](.env.example) lists every variable                                |
+| A fallback is never a covenant     | Each ledger declares its escrow mode, and every case answer and page shows it with the decision source     | `escrowMode` in [`types.ts`](src/financing-ledger/types.ts), [`case-view.ts`](src/infrastructure/case-view.ts), [`modes.ts`](src/app/demo/modes.ts)                                |
+| A receipt can be checked by anyone | Eight named checks, each answered on its own, from the receipt alone to the ledger                         | `checkReceipt` in [`verification.ts`](src/workflows/verification.ts), shown by [`/verify`](src/app/verify/page.tsx)                                                                |
+
 ## 📜 Scripts
 
-| Command                 | Purpose                                                                       |
-| ----------------------- | ----------------------------------------------------------------------------- |
-| `npm run dev`           | Development server                                                            |
-| `npm run build`         | Production build                                                              |
-| `npm run quality`       | Quality gate: format, lint (SonarJS), types, duplication, dead code, coverage |
-| `npm run quality:full`  | Quality gate plus end-to-end tests                                            |
-| `npm test`              | Unit tests (Vitest)                                                           |
-| `npm run test:e2e`      | End-to-end tests (Playwright)                                                 |
-| `npm run sdk:fetch`     | Fetch the pinned Kaspa WASM SDK into `vendor/` (SHA-256 verified)             |
-| `npm run keygen`        | Print a throwaway testnet keypair as JSON (needs `sdk:fetch` first)           |
-| `npm run research:warm` | Cache the demo companies' research (official registers, then a local Vane)    |
+| Command                 | Purpose                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------- |
+| `npm run dev`           | Development server                                                                    |
+| `npm run build`         | Production build                                                                      |
+| `npm run start`         | Serve the production build                                                            |
+| `npm run lint`          | ESLint with the SonarJS and Next.js rules, no warning allowed                         |
+| `npm run format`        | Rewrite every file with Prettier                                                      |
+| `npm run format:check`  | Check the formatting without writing                                                  |
+| `npm run typecheck`     | TypeScript, without emitting                                                          |
+| `npm test`              | Unit and integration tests (Vitest)                                                   |
+| `npm run test:coverage` | The same tests with the coverage thresholds (80 % lines and functions, 70 % branches) |
+| `npm run test:e2e`      | End-to-end tests (Playwright), on the mock ledger and port 3100                       |
+| `npm run dup`           | Copy-paste detection (jscpd)                                                          |
+| `npm run deadcode`      | Unused files, exports and dependencies (knip)                                         |
+| `npm run quality`       | Quality gate: format, lint, types, duplication, dead code, tests with coverage        |
+| `npm run quality:full`  | Quality gate plus end-to-end tests                                                    |
+| `npm run sdk:fetch`     | Fetch the pinned Kaspa WASM SDK into `vendor/` (SHA-256 verified)                     |
+| `npm run keygen`        | Print a throwaway testnet keypair as JSON (needs `sdk:fetch` first)                   |
+| `npm run research:warm` | Cache the demo companies' research (official registers, then a local Vane)            |
+| `npm run prepare`       | Install the git hooks (husky); runs by itself after `npm install`                     |
+
+## 🧱 Stack
+
+- **Frontend:** Next.js 16 (App Router), React 19, TypeScript 6, Tailwind CSS 4.
+- **AI:** one entry point ([`reason.ts`](src/agents/reason.ts)) over five provider adapters
+  (Anthropic, Google, OpenAI, Mistral, Ollama), outputs validated with Zod 4, company research from
+  the French company register, the BODACC gazette and a self-hosted Vane, cost counted per case in
+  integer micro-dollars.
+- **On-chain:** Kaspa testnet-10, the rusty-kaspa WASM SDK v2.0.1 pinned by SHA-256, a
+  pay-to-script-hash covenant, an `AIA1` transaction payload.
+- **Quality:** Vitest 5 with v8 coverage, Playwright 1.65, ESLint 9 with SonarJS, jscpd, knip,
+  Prettier, husky and commitlint, GitHub Actions.
+
+---
+
+Built at the "Build AI on Kaspa" hackathon (EPITA, 28/11/2026). **No receipt, no advance.**
