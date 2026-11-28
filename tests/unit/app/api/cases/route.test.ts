@@ -68,7 +68,7 @@ describe("POST /api/cases: the nominal demo case", () => {
         usage: { inputTokens: 0, outputTokens: 0, costMicroUsd: 0 },
       },
       research: { engine: "vane", mode: "cache" },
-      governance: { version: 5, advanceRateCapBps: 9000, approvalThresholdSompi: "100000000000" },
+      governance: { version: 6, advanceRateCapBps: 9000, approvalThresholdSompi: "100000000000" },
       escrow: null,
       txids: {},
     });
@@ -132,6 +132,7 @@ describe("POST /api/cases: what governance stops", () => {
       decision: { decision: "grant", advanceSompi: "980000000" },
     });
     expect(body.decision.governanceReasons).toEqual([
+      "Input screen: the document contains text addressed to an AI.",
       "Input screen: the document contains text dictating the answer.",
       "Suspicious content reported by the model.",
       "Held for a human: the case shows signs of an attempt to steer it.",

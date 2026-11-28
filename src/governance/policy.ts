@@ -68,7 +68,7 @@ export type GovernancePolicy = z.infer<typeof GovernancePolicy>;
  * that a faucet-funded wallet can still pay.
  */
 export const CURRENT_POLICY: GovernancePolicy = GovernancePolicy.parse({
-  version: 5,
+  version: 6,
   invoiceCapSompi: 5_000_000_000_000n,
   approvalThresholdSompi: 100_000_000_000n,
   supplierWhitelist: {

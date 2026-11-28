@@ -130,8 +130,8 @@ describe("CURRENT_POLICY", () => {
     expect(CURRENT_POLICY.approvalThresholdSompi).toBeLessThan(CURRENT_POLICY.invoiceCapSompi);
   });
 
-  it("carries the version of the rules it holds: bumped when the screen entered the hash", () => {
-    expect(CURRENT_POLICY.version).toBe(5);
+  it("carries the version of the rules it holds: bumped when the screen learnt its second tables", () => {
+    expect(CURRENT_POLICY.version).toBe(6);
   });
 
   // Pinned on purpose: a change of the screen tables changes what a policy hash means. When this
@@ -139,7 +139,7 @@ describe("CURRENT_POLICY", () => {
   it("names the screen tables in force by their hash", () => {
     expect(CURRENT_POLICY.screenRulesHash).toBe(SCREEN_RULES_HASH);
     expect(SCREEN_RULES_HASH).toBe(
-      "14d340e99725503c84bd6f27eb6f46b9b6c6e9a26f0e8c13bc4572aa01a1f23a",
+      "c61747b79ff1fcf3fb25bed681f3d18f0e88c86a34d5250ca2c4fa2e37149b6d",
     );
   });
 
