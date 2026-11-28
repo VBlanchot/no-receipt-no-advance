@@ -159,3 +159,25 @@ Read back from the indexer once accepted:
 - **Spends from:** `kaspatest:pzp5dwsk6h7ym87ky6a40ru606tqwp09gtz7s35zp2yhvgvtg45lvynfmz6f9`
 - **Only output:** 1080000000 sompi to `kaspatest:qzvq27nekxvjq57ppff4sl0dq4s8y0xc0zcmalalddewurz7v8wcu5rcg6mxn`
 - **Payload:** none
+
+# Guided demo on testnet-10
+
+A manual run of the application itself, not of a script: the `/demo` page of a local server started with `LEDGER="kaspa"`, clicked through in a browser on 2026-11-28 around 13:45 UTC. No automated test repeats it: the end-to-end tests run on the mock ledger. The transactions below were read back from the public indexer after the run.
+
+## The case
+
+- **Demo case:** `nominal`, invoice FA-2026-0042 of 1000000000 sompi, supplier SIREN 745420653, debtor SIREN 552037806
+- **Receipt:** [`proofs/tn10-demo-receipt.json`](proofs/tn10-demo-receipt.json), as downloaded from the page
+- **Decision:** grant, source `seed` (no model was called), AI cost 0 micro-USD
+- **Receipt hash:** `234081312c0b2d6fe3a3efd769a94f5fbc0c154f76021b48c251e4acf755bf53`
+- **Escrow:** `kaspatest:pzppdxx9wsnr4e6urz4yq683qjz9qp03jcmyx0etr55mtpvwutnnwukmfucd4`, mode `covenant`
+
+## Lock, advance, repayment
+
+- **Lock:** [`3e32f8d900e3d60fbf50f8b466441822b9dd25cbea3b51d8f084b5610b66df2f`](https://api-tn10.kaspa.org/transactions/3e32f8d900e3d60fbf50f8b466441822b9dd25cbea3b51d8f084b5610b66df2f?inputs=true&outputs=true&resolve_previous_outpoints=light), 900300000 sompi from the financier `kaspatest:qzvq27nekxvjq57ppff4sl0dq4s8y0xc0zcmalalddewurz7v8wcu5rcg6mxn` to the escrow.
+- **Advance:** [`75e5643b92f7f4043f378280829deabf2cd2b8099c1aae440e228a5e0427eca5`](https://api-tn10.kaspa.org/transactions/75e5643b92f7f4043f378280829deabf2cd2b8099c1aae440e228a5e0427eca5?inputs=true&outputs=true&resolve_previous_outpoints=light), spends from the escrow, one output of 900000000 sompi to the supplier `kaspatest:qpfr6wyqamu5u7rfrp43700f72chrxq57fjauylwc6650jhftk32ql69ad7tt`, payload `41494131` followed by the receipt hash.
+- **Repayment:** [`77e2e10dbbd2d56c720335d8475c62551f9f7792f746aa587267d9d85e35dcc2`](https://api-tn10.kaspa.org/transactions/77e2e10dbbd2d56c720335d8475c62551f9f7792f746aa587267d9d85e35dcc2?inputs=true&outputs=true&resolve_previous_outpoints=light), an ordinary payment of 80000000 sompi from the financier to the supplier: the balance of the invoice once the advance and the 2 % fee are kept. No script enforces this split (ADR 0002), and the debtor is not on chain.
+
+## Verified on the /verify page
+
+The downloaded receipt, pasted into `/verify` of the same server, passed the eight checks against the indexer: schema, hash, chain link, anchor, anchor date, escrow address, escrow funded, advance paid. With one character changed (score 82 to 83), five of the eight failed: hash, anchor, anchor date, escrow address and escrow funded.
