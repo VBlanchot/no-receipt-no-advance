@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "No receipt, no advance",
+  title: "ProofPay",
   description:
     "Invoice factoring on Kaspa: the advance is locked at a script address derived from the AI decision receipt.",
 };

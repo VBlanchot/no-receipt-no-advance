@@ -92,8 +92,8 @@ docs/adr/              One ADR per real decision (e.g. covenant vs payload fallb
 The README is our shop window for the jury. It follows this structure, in English, and grows with
 the code: **a section appears only once what it describes works.**
 
-1. `# ⛓️ No receipt, no advance`, a one-line bold tagline, then one italic sentence with the core
-   promise.
+1. `# ⛓️ ProofPay`, a one-line bold tagline starting with "No receipt, no advance", then one
+   italic sentence with the core promise.
 2. Centred shields.io badges, one row per group: Kaspa and AI (testnet, covenants, Gemini), frontend
    (Next.js, React, TypeScript, Tailwind, Zod), quality (Vitest, Playwright, Node, CI status).
    Versions must match `package.json`.
