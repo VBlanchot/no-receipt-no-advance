@@ -235,12 +235,24 @@ describe("withSection", () => {
     expect(second).not.toContain("ee".repeat(32));
   });
 
-  it("leaves a section written after it where it is", () => {
+  it("replaces the section in place: what was written after it stays after it", () => {
     const later = "# Another proof\n\nSomething else.\n";
+    const stale = rendered.replace(ADVANCE_TXID, "ee".repeat(32));
 
-    const document = withSection(`${withSection(covenantProof, rendered)}\n${later}`, rendered);
+    const document = withSection(`${withSection(covenantProof, stale)}\n${later}`, rendered);
 
-    expect(document).toBe(`${covenantProof}\n${later}\n${rendered}`);
+    expect(document).toBe(`${covenantProof}\n${rendered}\n${later}`);
+  });
+
+  it("rewrites the first section without erasing the one under it", () => {
+    const both = withSection(covenantProof, rendered);
+    const rerun = covenantProof.replace("one real run", "a later run");
+
+    expect(withSection(both, rerun)).toBe(`${rerun}\n${rendered}`);
+  });
+
+  it("starts the document when there is none yet", () => {
+    expect(withSection("", covenantProof)).toBe(covenantProof);
   });
 });
 

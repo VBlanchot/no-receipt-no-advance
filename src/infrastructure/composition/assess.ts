@@ -1,12 +1,11 @@
 /**
  * The "assess" port of the workflow, composed from the environment: the research on the two
- * companies of the invoice, then the risk agent, then the cost of the model calls of the case.
+ * companies of the invoice, then the risk agent, the only model call of a case.
  *
  * Offline by default. With no provider and no opt-in, nothing here calls `fetch`: the research
  * is recalled from the cache and the frozen answer of the invoice is used, each labelled as what
  * it is ("cache", "seed").
  */
-import { caseCost } from "@/agents/case-cost";
 import { seedAssessmentFor } from "@/agents/demo-cases";
 import { providerFromEnv } from "@/agents/providers/from-env";
 import { recallCase } from "@/agents/research/recall";
@@ -56,8 +55,7 @@ function reportGaps(log: Warnings, research: CaseResearch, modelFailure?: string
 
 /**
  * The provider is chosen once, here, so a bad AI_PROVIDER or AI_MODEL stops the start instead of
- * the first case. The risk decision is the only model call of a case today; the counter is what
- * keeps the receipt's usage the sum of the calls when another step starts calling a model.
+ * the first case. The usage of the receipt is the usage of that one call, as the agent priced it.
  */
 export function assessFromEnv(wiring: AssessWiring): AssessRisk {
   const research = researchFrom(wiring);
@@ -69,12 +67,6 @@ export function assessFromEnv(wiring: AssessWiring): AssessRisk {
       { provider, seedFor: seedAssessmentFor },
     );
     reportGaps(wiring.log, found, failure);
-    return {
-      assessment,
-      source,
-      model,
-      usage: caseCost([{ step: "risk", model, usage }]).usage,
-      research: found.trace,
-    };
+    return { assessment, source, model, usage, research: found.trace };
   };
 }

@@ -1,4 +1,4 @@
-import { caseCost } from "@/agents/case-cost";
+import { sumUsage } from "@/agents/case-cost";
 import type { ModelMeasure } from "@/agents/comparison/measure";
 import { wholeCount } from "@/agents/pricing";
 import type { Usage } from "@/agents/reason";
@@ -48,9 +48,7 @@ interface ModelSummary {
 export function summarize({ cases }: ModelMeasure): ModelSummary {
   const live = cases.filter(({ source }) => source === "live");
   const answered = live.length;
-  const { usage } = caseCost(
-    live.map((measure) => ({ step: measure.caseKey, model: measure.model, usage: measure.usage })),
-  );
+  const usage = sumUsage(live.map((measure) => measure.usage));
   const totalMs = live.reduce((sum, { durationMs }) => sum + durationMs, 0);
   return {
     asked: cases.length,

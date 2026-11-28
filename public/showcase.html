@@ -508,12 +508,8 @@
 
       .flow .wide {
         grid-column: span 2;
-        outline: 3px solid var(--red);
+        outline: 3px solid var(--teal);
         outline-offset: -3px;
-      }
-
-      .flow .wide::before {
-        color: var(--red);
       }
 
       .badges {
@@ -540,21 +536,50 @@
       }
 
       /* Proof */
+      .proof {
+        gap: 20px;
+      }
+
       .proof h2 {
-        font-size: 52px;
+        font-size: 46px;
+      }
+
+      /* One run per band: what was at stake on the left, what the network answered on the right. */
+      .run {
+        display: grid;
+        grid-template-columns: 230px 1fr;
+        gap: 14px;
+      }
+
+      .run-name {
+        padding-top: 10px;
+        border-top: 4px solid var(--teal);
+        font-family: var(--mono);
+        font-size: 19px;
+        line-height: 1.4;
+        color: var(--muted);
+      }
+
+      .run-name b {
+        display: block;
+        margin-bottom: 4px;
+        color: var(--teal);
+        font-size: 24px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
       }
 
       .spends {
         display: grid;
-        gap: 10px;
+        gap: 8px;
       }
 
       .spends li {
         display: grid;
-        grid-template-columns: 178px 1fr;
-        gap: 4px 26px;
+        grid-template-columns: 150px 1fr auto;
+        gap: 2px 22px;
         align-items: baseline;
-        padding: 12px 22px;
+        padding: 8px 20px;
         border-left: 6px solid var(--teal);
         background: var(--panel);
       }
@@ -564,40 +589,52 @@
       }
 
       .spends .verdict {
-        grid-row: span 3;
         font-family: var(--mono);
-        font-size: 24px;
+        font-size: 21px;
         font-weight: 700;
         letter-spacing: 0.08em;
         color: var(--teal);
       }
 
       .spends .no .verdict,
+      .spends .no .by,
       .spends .no .answer {
         color: var(--red);
       }
 
       .spends .what {
-        font-size: 28px;
+        font-size: 24px;
         font-weight: 700;
       }
 
       .spends .id,
+      .spends .by,
       .spends .answer {
-        grid-column: 2;
         font-family: var(--mono);
-        font-size: 21px;
+        font-size: 19px;
         user-select: text;
       }
 
-      .spends .no .id {
-        color: var(--muted);
+      /* A refusal has no transaction to link: its second line names who refused, and its words. */
+      .spends .no .what,
+      .spends .answer {
+        grid-column: 2 / -1;
+      }
+
+      .spends .by,
+      .spends .answer {
+        grid-row: 2;
       }
 
       .note {
-        font-size: 22px;
+        font-size: 20px;
         line-height: 1.4;
         color: var(--muted);
+      }
+
+      .note a {
+        font-family: var(--mono);
+        user-select: text;
       }
 
       /* Trapped invoice */
@@ -1070,8 +1107,8 @@
         </svg>
         <p class="caption">
           At repayment the financier keeps the advance plus a 2 % fee and forwards the balance to
-          BatiPro: application logic, not script. The refund to the financier after the deadline is
-          written in the script and has not run on chain yet.
+          BatiPro: application logic, not script. The refund to the financier is in the script: on
+          testnet-10 the node refused it before the deadline and accepted it after.
         </p>
       </section>
 
@@ -1086,12 +1123,12 @@
         </div>
         <ol class="flow">
           <li>Invoice</li>
-          <li>AI decision</li>
+          <li>AI proposal</li>
           <li>Governance cap</li>
           <li>Receipt</li>
-          <li>Funds locked</li>
-          <li>90 % advance paid to BatiPro</li>
-          <li class="wide">Non-compliant spend: rejected by the network, with the node error</li>
+          <li>Funds locked, 90 % paid to BatiPro</li>
+          <li>Repayment, or expiry after the deadline</li>
+          <li class="wide">Then /verify: the downloaded receipt answers eight checks</li>
         </ol>
         <ul class="badges">
           <li class="label">Point at</li>
@@ -1109,49 +1146,89 @@
           <span><b>05</b> · Proven on testnet-10 · kaspad 2.1.0</span>
           <span class="window" data-testid="window">1:30 &rarr; 1:50</span>
         </p>
-        <h2>Same key, three spends. <span class="teal">The node accepted one.</span></h2>
-        <ol class="spends">
-          <li>
-            <span class="verdict">LOCKED</span>
-            <span class="what">200 300 000 sompi locked at the covenant address</span>
-            <a
-              class="id"
-              href="https://api-tn10.kaspa.org/transactions/52102d8886ef067bb122d31c811fc7a6d52ba889d4daafabd5f912d0b5e91736"
-              >52102d8886ef067bb122d31c811fc7a6d52ba889d4daafabd5f912d0b5e91736</a
-            >
-          </li>
-          <li class="no">
-            <span class="verdict">REFUSED</span>
-            <span class="what">The advance, sent to the financier's own address</span>
-            <span class="id">a49a96de4e5ba5b4c9fcaf17748ea653c154cbb6fb5b344fab6b10e3797504cc</span>
-            <span class="answer"
-              >failed to verify the signature script: script ran, but verification failed</span
-            >
-          </li>
-          <li class="no">
-            <span class="verdict">REFUSED</span>
-            <span class="what">One sompi less, sent to the supplier</span>
-            <span class="id">0d1c018f5cccfba3befb1c34b1df110ebd6f8f4b692cc1dfea70167640973b28</span>
-            <span class="answer"
-              >failed to verify the signature script: false stack entry at end of script
-              execution</span
-            >
-          </li>
-          <li>
-            <span class="verdict">ACCEPTED</span>
-            <span class="what">200 000 000 sompi to the supplier, in a single output</span>
-            <a
-              class="id"
-              href="https://api-tn10.kaspa.org/transactions/4fb726fb3780e878c713f49d455fa39e1b69e148e12adffe827380a6a81b32a0"
-              >4fb726fb3780e878c713f49d455fa39e1b69e148e12adffe827380a6a81b32a0</a
-            >
-          </li>
-        </ol>
+        <h2>Bound to a real receipt. <span class="teal">Refused when it should be.</span></h2>
+        <div class="run">
+          <p class="run-name">
+            <b>Advance</b>demo invoice<br />FA-2026-0042<br />9 of 10 KAS granted
+          </p>
+          <ol class="spends">
+            <li>
+              <span class="verdict">LOCKED</span>
+              <span class="what">9.003 KAS at the address derived from the receipt</span>
+              <a
+                class="id"
+                href="https://api-tn10.kaspa.org/transactions/46ddaf0e71102e73c349876a9b10eac0b659e937e7eb0779c4f6a9fcf8e8a7c3"
+                >46ddaf0e…f8e8a7c3</a
+              >
+            </li>
+            <li class="no">
+              <span class="verdict">REFUSED</span>
+              <span class="what">The same receipt with one character changed</span>
+              <span class="by">by the ledger</span>
+              <span class="answer"
+                >RECEIPT_MISMATCH: The receipt does not rebuild the escrow address</span
+              >
+            </li>
+            <li class="no">
+              <span class="verdict">REFUSED</span>
+              <span class="what">The advance, sent to the financier's own address</span>
+              <span class="by">by the node</span>
+              <span class="answer"
+                >failed to verify the signature script: script ran, but verification failed</span
+              >
+            </li>
+            <li>
+              <span class="verdict">ACCEPTED</span>
+              <span class="what">9 KAS to the supplier, carrying AIA1 + the receipt hash</span>
+              <a
+                class="id"
+                href="https://api-tn10.kaspa.org/transactions/cf02dcf7bbb6329965e4b183fdf84e007b2d95268bed33d7cf61cff058741fb5"
+                >cf02dcf7…58741fb5</a
+              >
+            </li>
+          </ol>
+        </div>
+        <div class="run">
+          <p class="run-name"><b>Expiry</b>demo invoice<br />FA-2026-0043<br />never advanced</p>
+          <ol class="spends">
+            <li>
+              <span class="verdict">LOCKED</span>
+              <span class="what">A 10.8 KAS advance, for a second receipt</span>
+              <a
+                class="id"
+                href="https://api-tn10.kaspa.org/transactions/f799a20a624000605f109c85cf2380b7bc7c7d1b2f493977805911a2f846371d"
+                >f799a20a…f846371d</a
+              >
+            </li>
+            <li class="no">
+              <span class="verdict">REFUSED</span>
+              <span class="what">The refund to the financier, before the deadline</span>
+              <span class="by">by the node</span>
+              <span class="answer">transaction input #0 is not finalized</span>
+            </li>
+            <li>
+              <span class="verdict">ACCEPTED</span>
+              <span class="what">The same refund after the deadline: 10.8 KAS back</span>
+              <a
+                class="id"
+                href="https://api-tn10.kaspa.org/transactions/003e8d432ae950b563f9bbf5bdac08bf1874bcb3f4111d23719073d7e6e89ade"
+                >003e8d43…e6e89ade</a
+              >
+            </li>
+          </ol>
+        </div>
         <p class="note">
-          Run of 2026-11-28, written to docs/proofs.md by scripts/prove-covenant.mjs. The
-          financier's key signed all three spends: even the key holder cannot redirect the advance.
-          The 32 bytes in this script are a stand-in commitment, not yet the commitment of a real
-          receipt.
+          Run of 2026-11-28 through the application's own workflow and Kaspa ledger, recorded in
+          docs/proofs.md. Both decisions come from the frozen seed: no model was called. An earlier
+          run proved the rule alone on a stand-in commitment, not a receipt: lock
+          <a
+            href="https://api-tn10.kaspa.org/transactions/52102d8886ef067bb122d31c811fc7a6d52ba889d4daafabd5f912d0b5e91736"
+            >52102d88…b5e91736</a
+          >, advance
+          <a
+            href="https://api-tn10.kaspa.org/transactions/4fb726fb3780e878c713f49d455fa39e1b69e148e12adffe827380a6a81b32a0"
+            >4fb726fb…a81b32a0</a
+          >, and the same advance refused by the node to another address, then one sompi short.
         </p>
       </section>
 
@@ -1288,31 +1365,34 @@
             <dt>What does the script check?</dt>
             <dd>
               That the advance output pays the supplier's address the exact receipt amount, in a
-              single output signed by the financier. The script itself embeds the receipt
-              commitment, so the escrow address is bound to the decision.
+              single output signed by the financier. Its other branch refunds the financier, after
+              the deadline only. It embeds the receipt commitment, so the escrow address is bound to
+              the decision.
             </dd>
           </div>
           <div>
             <dt>What is enforced by the chain vs the app?</dt>
             <dd>
-              Chain: destination and amount, proven on testnet-10, and the escrow address bound to
-              the commitment. The refund after the deadline is in the script, not yet run on chain.
-              App: caps, whitelist, double financing, human approval, repayment split.
+              Chain: destination and amount, the escrow address bound to the commitment, and the
+              refund only after the deadline, all three exercised on testnet-10. App: caps,
+              whitelist, double financing, human approval, the repayment split, and refusing a
+              forged receipt.
             </dd>
           </div>
           <div>
             <dt>What if the debtor never pays?</dt>
             <dd>
-              The covenant enforces the rules, not solvency. Funds still locked after the deadline
-              go back to the financier through the refund branch. Credit risk stays, as in classic
-              factoring.
+              The covenant enforces the rules, not solvency. Funds locked and never advanced go back
+              to the financier after the deadline: that refund ran on testnet-10. Once the advance
+              is paid, credit risk stays, as in classic factoring.
             </dd>
           </div>
           <div>
             <dt>What does the receipt prove?</dt>
             <dd>
               Which decision was made, by which model and prompt version, on which hashed inputs,
-              and when. Not that the decision was right, nor that inputs were true.
+              and when. Not that the decision was right, nor that inputs were true. The /verify page
+              checks a receipt in eight steps.
             </dd>
           </div>
         </dl>

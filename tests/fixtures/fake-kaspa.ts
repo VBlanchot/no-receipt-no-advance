@@ -15,7 +15,7 @@ export const sdk: typeof import("../../vendor/kaspa-wasm/kaspa.js") = createRequ
 )("../../vendor/kaspa-wasm/kaspa.js");
 
 export const NETWORK = "testnet-10";
-/** A key that guards nothing: it only has to sign the same way on every run. */
+/** A key that guards nothing: fixed, so addresses and scripts are the same on every run. */
 export const financierKey = new sdk.PrivateKey("01".repeat(32));
 export const FINANCIER = financierKey.toAddress(NETWORK).toString();
 /** The throwaway supplier of docs/proofs.md: the SDK refuses the made-up address of the story. */

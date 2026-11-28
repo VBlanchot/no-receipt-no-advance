@@ -1,6 +1,6 @@
 {
-  "path": ["src"],
-  "pattern": "**/*.{ts,tsx}",
+  "path": ["src", "scripts"],
+  "pattern": "**/*.{ts,tsx,mjs}",
   "ignore": ["**/*.d.ts"],
   "minTokens": 50,
   "threshold": 2,

@@ -23,8 +23,7 @@
 //     toAddress(network: NetworkType | NetworkId | string): Address; }
 //   export class PrivateKey { constructor(key: string); }
 //   export class Transaction { readonly id: string; }
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { registerHooks } from "node:module";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -36,44 +35,33 @@ import {
   offlineChain,
   readAccepted,
 } from "./proof/chain.mjs";
-import {
-  assertOutsideRepository,
-  loadFinancierKey,
-} from "../src/financing-ledger/kaspa/financier-key.ts";
+import { withSection } from "./flow/report.mjs";
 import { parseProofOptions } from "./proof/inputs.mjs";
 import { renderProofs } from "./proof/report.mjs";
 import { proofFailures } from "./proof/verdict.mjs";
+import "./src-alias.mjs";
 
 const REPOSITORY = fileURLToPath(new URL("../", import.meta.url));
 const PROOFS_FILE = fileURLToPath(new URL("../docs/proofs.md", import.meta.url));
 /** 2 KAS: every output stays above 1 KAS, under which storage mass (KIP-9) gets expensive. */
 const ADVANCE_SOMPI = 200_000_000n;
-/**
- * The script fixes the single output, so the fee can only be what is locked above the advance.
- * Never more than needed: whatever exceeds the advance goes to the miner.
- */
-const FEE_MARGIN_SOMPI = 300_000n;
-const LOCKED_SOMPI = ADVANCE_SOMPI + FEE_MARGIN_SOMPI;
 /** About one hour at ten blocks per second: if the run fails, the financier gets the funds back. */
 const REFUND_DELAY_DAA = 36_000n;
 const pause = () => wait(1000);
 
-// Modules of src/ import each other through the "@/" alias of tsconfig.json, which Node does not
-// know. Node strips their types on its own; this only tells it where "@/" is.
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    const target = specifier.startsWith("@/")
-      ? new URL(`../src/${specifier.slice(2)}.ts`, import.meta.url).href
-      : specifier;
-    return nextResolve(target, context);
-  },
-});
 // The vendored Node.js build is CommonJS, so the whole SDK is its default export.
 const { default: sdk } = await import("../vendor/kaspa-wasm/kaspa.js");
 const { buildAdvanceCovenant } = await import("../src/financing-ledger/escrow/covenant-script.ts");
 const { buildAdvanceSpend } = await import("../src/financing-ledger/escrow/covenant-spend.ts");
+const { reasonOf } = await import("../src/financing-ledger/kaspa/client.ts");
+const { assertOutsideRepository, loadFinancierKey } =
+  await import("../src/financing-ledger/kaspa/financier-key.ts");
+const { FEE_MARGIN_SOMPI } = await import("../src/financing-ledger/kaspa/kaspa-ledger.ts");
 const { encodeAnchorPayload } = await import("../src/financing-ledger/protocol.ts");
 const { sha256Hex } = await import("../src/financing-ledger/receipt.ts");
+
+/** The script fixes the single output, so the fee is the ledger's margin locked above the advance. */
+const LOCKED_SOMPI = ADVANCE_SOMPI + FEE_MARGIN_SOMPI;
 
 /** @typedef {{ address: string, key: import("../vendor/kaspa-wasm/kaspa.js").PrivateKey }} Financier */
 /** @typedef {Awaited<ReturnType<typeof connectTestnet>> | ReturnType<typeof offlineChain>} Chain */
@@ -155,8 +143,7 @@ async function attempt(chain, planned, transaction) {
     return { ...planned, txid: transaction.id, accepted: true };
   } catch (refusal) {
     // Observed on testnet-10: an Error whose message is the node's answer (the typings say string).
-    const error = refusal instanceof Error ? refusal.message : String(refusal);
-    return { ...planned, txid: transaction.id, accepted: false, error };
+    return { ...planned, txid: transaction.id, accepted: false, error: reasonOf(refusal) };
   }
 }
 
@@ -241,7 +228,9 @@ async function realRun(options) {
       throw new Error(`NO-GO, docs/proofs.md was not written:\n- ${failures.join("\n- ")}`);
     }
     mkdirSync(dirname(PROOFS_FILE), { recursive: true });
-    writeFileSync(PROOFS_FILE, renderProofs({ ...run, indexed }));
+    // The file also holds the receipt-bound flow of run-tn10-flow.mjs: only this section is redone.
+    const written = existsSync(PROOFS_FILE) ? readFileSync(PROOFS_FILE, "utf8") : "";
+    writeFileSync(PROOFS_FILE, withSection(written, renderProofs({ ...run, indexed })));
     process.stdout.write(`GO: the network enforced the covenant. Written to ${PROOFS_FILE}\n`);
   } finally {
     await chain.close();

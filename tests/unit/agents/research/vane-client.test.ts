@@ -126,7 +126,6 @@ describe("searchWeb", () => {
           "https://www.example-greffe.fr/decisions/2022-09-28",
         ),
       ],
-      untrustedSummary: SUMMARY,
     });
   });
 
@@ -157,13 +156,13 @@ describe("searchWeb", () => {
     expect(research.facts[0]?.fact).not.toContain("\n");
   });
 
-  it("hands the model's answer over as an untrusted text, whatever it says", async () => {
+  it("drops the model's answer: an injection written there appears nowhere in the result", async () => {
     const { client } = vane(() => json({ message: INJECTION, sources: [pressSource] }));
 
-    await expect(searchWeb(client, request)).resolves.toEqual({
-      ok: true,
-      value: { facts: [pressFact], untrustedSummary: INJECTION },
-    });
+    const research = await searchWeb(client, request);
+
+    expect(research).toEqual({ ok: true, value: { facts: [pressFact] } });
+    expect(JSON.stringify(research)).not.toContain(INJECTION);
   });
 
   it.each([

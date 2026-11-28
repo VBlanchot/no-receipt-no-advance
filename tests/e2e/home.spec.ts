@@ -4,7 +4,7 @@ test("home page shows the pitch and the active ledger mode", async ({ page }) =>
   await page.goto("/");
 
   await expect(page.getByRole("heading", { name: "No receipt, no advance" })).toBeVisible();
-  await expect(page.getByTestId("ledger-mode")).toHaveText("Ledger: mock · testnet-10");
+  await expect(page.getByTestId("ledger-mode")).toContainText("mock · simulated ledger");
 });
 
 test("home page leads to the guided demo and to the receipt verification", async ({ page }) => {

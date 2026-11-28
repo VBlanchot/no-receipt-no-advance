@@ -39,7 +39,6 @@ const recorded = (siren: string) => ({
       date: "2026-11-27",
     },
   ],
-  untrustedSummary: null,
 });
 
 const hosts = (requests: { url: string }[]) => [
