@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import { Invoice } from "@/domain/entities";
 import { sha256Hex } from "@/financing-ledger/receipt";
-import { DoubleFinancingError, invoiceId, InvoiceRegistry } from "@/governance/double-financing";
+import { invoiceId, InvoiceRegistry } from "@/governance/double-financing";
 
 import { invoiceJson } from "../../fixtures/batipro";
 
 const invoice = (patch: Record<string, unknown> = {}) =>
   Invoice.parse({ ...invoiceJson, ...patch });
+
+/** The coded refusal the API answers with, not a crash. */
+const DOUBLE_FINANCING = expect.objectContaining({ name: "Refusal", code: "DOUBLE_FINANCING" });
 
 const OTHER_INVOICES: [string, Record<string, unknown>][] = [
   ["another number", { number: "FA-2026-0043" }],
@@ -71,10 +74,9 @@ describe("InvoiceRegistry", () => {
     const registry = new InvoiceRegistry();
     const id = registry.register(invoice());
 
-    expect(() => registry.register(invoice())).toThrow(DoubleFinancingError);
     expect(() => registry.register(invoice())).toThrow(
       expect.objectContaining({
-        invoiceId: id,
+        code: "DOUBLE_FINANCING",
         message: `Double financing refused: invoice ${id} is already registered.`,
       }),
     );
@@ -88,7 +90,7 @@ describe("InvoiceRegistry", () => {
       supplierAddress: "kaspatest:qqfraudster7ulu4c25dh7fzec9zjyrmlhnkz",
     });
 
-    expect(() => registry.register(resubmitted)).toThrow(DoubleFinancingError);
+    expect(() => registry.register(resubmitted)).toThrow(DOUBLE_FINANCING);
   });
 
   it.each(OTHER_INVOICES)("accepts %s after the first invoice", (_label, patch) => {
@@ -103,7 +105,7 @@ describe("InvoiceRegistry", () => {
     registry.register(invoice());
     registry.register(invoice({ number: "FA-2026-0043" }));
 
-    expect(() => registry.register(invoice())).toThrow(DoubleFinancingError);
+    expect(() => registry.register(invoice())).toThrow(DOUBLE_FINANCING);
   });
 
   it("shares nothing between two registries", () => {

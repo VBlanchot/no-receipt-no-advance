@@ -1,3 +1,4 @@
+import { Refusal } from "@/domain/refusal";
 import type { RepaymentSplit } from "@/financing-ledger/types";
 import { bpsOf } from "@/governance/bps";
 import type { GovernancePolicy } from "@/governance/policy";
@@ -18,7 +19,8 @@ export function splitRepayment(repayment: Repayment, policy: GovernancePolicy): 
   const financierSompi =
     repayment.advanceSompi + bpsOf(repayment.invoiceSompi, policy.financierFeeBps);
   if (repayment.paidSompi < financierSompi) {
-    throw new Error(
+    throw new Refusal(
+      "GOVERNANCE_REFUSED",
       `Repayment refused: ${repayment.paidSompi} sompi paid, ${financierSompi} sompi owed to the financier.`,
     );
   }

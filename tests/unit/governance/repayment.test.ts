@@ -60,7 +60,11 @@ describe("splitRepayment", () => {
 
   it("refuses a payment below what the financier is owed", () => {
     expect(() => splitRepayment({ ...batipro, paidSompi: 919_999_999_999n }, policy)).toThrow(
-      "Repayment refused: 919999999999 sompi paid, 920000000000 sompi owed to the financier.",
+      expect.objectContaining({
+        code: "GOVERNANCE_REFUSED",
+        message:
+          "Repayment refused: 919999999999 sompi paid, 920000000000 sompi owed to the financier.",
+      }),
     );
   });
 });

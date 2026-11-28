@@ -1,4 +1,5 @@
 import type { Invoice } from "@/domain/entities";
+import { Refusal } from "@/domain/refusal";
 import { canonicalJson, sha256Hex } from "@/financing-ledger/receipt";
 
 /** What identifies an invoice (see Invoice): the amount, the date and the address do not. */
@@ -20,17 +21,6 @@ export function invoiceId(invoice: InvoiceKey): string {
   );
 }
 
-/** A class of its own so a caller can tell this refusal from a crash and answer accordingly. */
-export class DoubleFinancingError extends Error {
-  readonly invoiceId: string;
-
-  constructor(id: string) {
-    super(`Double financing refused: invoice ${id} is already registered.`);
-    this.name = "DoubleFinancingError";
-    this.invoiceId = id;
-  }
-}
-
 /**
  * Every invoice that entered a case. In memory, and built by whoever composes the application:
  * no global instance, so two tests or two tenants never share a registry.
@@ -42,7 +32,10 @@ export class InvoiceRegistry {
   register(invoice: InvoiceKey): string {
     const id = invoiceId(invoice);
     if (this.#ids.has(id)) {
-      throw new DoubleFinancingError(id);
+      throw new Refusal(
+        "DOUBLE_FINANCING",
+        `Double financing refused: invoice ${id} is already registered.`,
+      );
     }
     this.#ids.add(id);
     return id;
