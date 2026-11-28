@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { ollamaProvider } from "@/agents/providers/ollama";
+import { installedChatModels, ollamaProvider } from "@/agents/providers/ollama";
 import { RiskAssessment } from "@/domain/entities";
 
 import { assessmentJson } from "../../../fixtures/batipro";
@@ -139,4 +139,45 @@ describe("ollamaProvider, failures", () => {
   });
 
   itFailsLikeEveryAdapter(llama);
+});
+
+/** GET /api/tags as Ollama 0.40.18 answered it on 2026-11-28, cut to the fields that are read. */
+const EMBEDDER = { name: "nomic-embed-text:latest", capabilities: ["embedding"] };
+const CHAT_MODEL = { name: "llama3.2:latest", capabilities: ["completion", "tools"] };
+
+describe("installedChatModels", () => {
+  it("lists the pulled models that can answer a prompt, read from the local server", async () => {
+    const fetchFn = answering(200, { models: [EMBEDDER, CHAT_MODEL] });
+
+    expect(await installedChatModels(fetchFn)).toEqual({ ok: true, value: ["llama3.2:latest"] });
+    expect(fetchFn).toHaveBeenCalledExactlyOnceWith("http://localhost:11434/api/tags", undefined);
+  });
+
+  it("lists nothing when only an embedding model is pulled", async () => {
+    const pulled = await installedChatModels(answering(200, { models: [EMBEDDER] }));
+
+    expect(pulled).toEqual({ ok: true, value: [] });
+  });
+
+  it("does not take a model for a chat model when the server does not say what it can do", async () => {
+    const pulled = await installedChatModels(answering(200, { models: [{ name: "mystery" }] }));
+
+    expect(pulled).toEqual({ ok: true, value: [] });
+  });
+
+  it("reports a server that is not running as a failure, not as an empty list", async () => {
+    const fetchFn = vi.fn<typeof fetch>(() => Promise.reject(new TypeError("fetch failed")));
+
+    expect(await installedChatModels(fetchFn)).toEqual({
+      ok: false,
+      failure: { reason: "network" },
+    });
+  });
+
+  it("refuses a body that is not the list of models", async () => {
+    expect(await installedChatModels(answering(200, { error: "boom" }))).toEqual({
+      ok: false,
+      failure: { reason: "malformed" },
+    });
+  });
 });

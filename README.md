@@ -236,26 +236,27 @@ split; and the expiry is refused as unsupported instead of being simulated.
 
 ## 📜 Scripts
 
-| Command                 | Purpose                                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------- |
-| `npm run dev`           | Development server                                                                    |
-| `npm run build`         | Production build                                                                      |
-| `npm run start`         | Serve the production build                                                            |
-| `npm run lint`          | ESLint with the SonarJS and Next.js rules, no warning allowed                         |
-| `npm run format`        | Rewrite every file with Prettier                                                      |
-| `npm run format:check`  | Check the formatting without writing                                                  |
-| `npm run typecheck`     | TypeScript, without emitting                                                          |
-| `npm test`              | Unit and integration tests (Vitest)                                                   |
-| `npm run test:coverage` | The same tests with the coverage thresholds (80 % lines and functions, 70 % branches) |
-| `npm run test:e2e`      | End-to-end tests (Playwright), on the mock ledger and port 3100                       |
-| `npm run dup`           | Copy-paste detection (jscpd)                                                          |
-| `npm run deadcode`      | Unused files, exports and dependencies (knip)                                         |
-| `npm run quality`       | Quality gate: format, lint, types, duplication, dead code, tests with coverage        |
-| `npm run quality:full`  | Quality gate plus end-to-end tests                                                    |
-| `npm run sdk:fetch`     | Fetch the pinned Kaspa WASM SDK into `vendor/` (SHA-256 verified)                     |
-| `npm run keygen`        | Print a throwaway testnet keypair as JSON (needs `sdk:fetch` first)                   |
-| `npm run research:warm` | Cache the demo companies' research (official registers, then a local Vane)            |
-| `npm run prepare`       | Install the git hooks (husky); runs by itself after `npm install`                     |
+| Command                  | Purpose                                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------- |
+| `npm run dev`            | Development server                                                                    |
+| `npm run build`          | Production build                                                                      |
+| `npm run start`          | Serve the production build                                                            |
+| `npm run lint`           | ESLint with the SonarJS and Next.js rules, no warning allowed                         |
+| `npm run format`         | Rewrite every file with Prettier                                                      |
+| `npm run format:check`   | Check the formatting without writing                                                  |
+| `npm run typecheck`      | TypeScript, without emitting                                                          |
+| `npm test`               | Unit and integration tests (Vitest)                                                   |
+| `npm run test:coverage`  | The same tests with the coverage thresholds (80 % lines and functions, 70 % branches) |
+| `npm run test:e2e`       | End-to-end tests (Playwright), on the mock ledger and port 3100                       |
+| `npm run dup`            | Copy-paste detection (jscpd)                                                          |
+| `npm run deadcode`       | Unused files, exports and dependencies (knip)                                         |
+| `npm run quality`        | Quality gate: format, lint, types, duplication, dead code, tests with coverage        |
+| `npm run quality:full`   | Quality gate plus end-to-end tests                                                    |
+| `npm run sdk:fetch`      | Fetch the pinned Kaspa WASM SDK into `vendor/` (SHA-256 verified)                     |
+| `npm run keygen`         | Print a throwaway testnet keypair as JSON (needs `sdk:fetch` first)                   |
+| `npm run research:warm`  | Cache the demo companies' research (official registers, then a local Vane)            |
+| `npm run compare:models` | Replay the demo cases on every model that has a key; write the measured table         |
+| `npm run prepare`        | Install the git hooks (husky); runs by itself after `npm install`                     |
 
 ## 🧱 Stack
 
