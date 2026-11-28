@@ -114,7 +114,7 @@ function chainCheck(receipt: DecisionReceipt, onRecord?: DecidedCase): Check {
 
 /**
  * The advance is what a receipt allows, so the ledger cannot date it before the receipt was
- * signed. The date of an anchor that is another receipt's says nothing about this one.
+ * issued. The date of an anchor that is another receipt's says nothing about this one.
  */
 function dateCheck(receipt: DecisionReceipt, anchor: Anchor, anchorsIt: boolean): Check {
   if (!anchorsIt) {
@@ -128,7 +128,7 @@ function dateCheck(receipt: DecisionReceipt, anchor: Anchor, anchorsIt: boolean)
   return check(
     DATE,
     ok,
-    `Anchored ${anchor.anchoredAt}, ${ok ? "not before" : "before"} the receipt was signed (${receipt.timestamp}).`,
+    `Anchored ${anchor.anchoredAt}, ${ok ? "not before" : "before"} the receipt was issued (${receipt.timestamp}).`,
   );
 }
 

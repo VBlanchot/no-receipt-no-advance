@@ -41,7 +41,7 @@ function Chain({ receipts }: { readonly receipts: readonly Entry[] }) {
       {receipts.map(({ hash, receipt }) => (
         <li key={hash} className="rounded-md border border-line bg-panel p-3">
           <p className="mb-1">
-            seq {receipt.seq}, {receipt.output.decision}, signed {receipt.timestamp}
+            seq {receipt.seq}, {receipt.output.decision}, issued {receipt.timestamp}
           </p>
           <p className="text-muted">
             hash <Mono>{hash}</Mono>

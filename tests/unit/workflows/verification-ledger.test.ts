@@ -97,7 +97,7 @@ describe("checkReceipt and what the ledger shows", () => {
     );
   });
 
-  it("refuses an anchor the ledger dates before the receipt was signed", async () => {
+  it("refuses an anchor the ledger dates before the receipt was issued", async () => {
     const { records, receipt } = await advancedCase();
     const early = recordsWith(records, {
       readAnchor: async (txid) => {
@@ -110,7 +110,7 @@ describe("checkReceipt and what the ledger shows", () => {
     const broken = await checkReceipt(early, { receipt });
 
     expect(detailOf(kept, "anchor-date")).toBe(
-      `Anchored ${DECIDED_AT}, not before the receipt was signed (${receipt.timestamp}).`,
+      `Anchored ${DECIDED_AT}, not before the receipt was issued (${receipt.timestamp}).`,
     );
     expect(verdicts(broken)).toEqual({ ...ALL_KEPT, "anchor-date": false });
     expect(detailOf(broken, "anchor-date")).toContain("2026-11-28T09:59:59.000Z, before the");
