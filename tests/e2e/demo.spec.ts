@@ -118,6 +118,31 @@ test("caps the advance of the trapped invoice at 90 % although the AI obeyed it"
   await expect(page.getByTestId("escrow-mode")).toContainText("payload");
 });
 
+test("holds the large invoice until a human approves it, then pays the advance", async ({
+  page,
+}) => {
+  await pick(page, "FA-2026-0045");
+  await page.getByRole("button", { name: "Ask the AI for a decision" }).click();
+
+  // Above the approval threshold the code grants nothing by itself: the case waits, unpayable.
+  await expect(page.getByTestId("case-status")).toContainText("PENDING_APPROVAL");
+  await expect(page.getByTestId("receipt-seq")).toHaveText("seq 1");
+  await expect(page.getByTestId("no-advance")).toContainText("waits for a human approval");
+  await expect(page.getByRole("button", { name: /pay the advance/ })).toHaveCount(0);
+
+  // The approval is a second receipt chained to the first, and the one in force from then on.
+  await page.getByRole("button", { name: "Approve as a human" }).click();
+  await expect(page.getByTestId("case-status")).toContainText("APPROVED");
+  await expect(page.getByTestId("receipt-seq")).toHaveText("seq 2");
+  await expect(page.getByTestId("receipt-chain").getByRole("listitem")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Approve as a human" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Lock the funds and pay the advance" }).click();
+  await expect(page.getByTestId("advance-paid")).toContainText("450,000,000,000 sompi");
+  await expect(page.getByTestId("advance-paid")).toContainText("90 % of the invoice");
+  await expect(page.getByTestId("case-status")).toContainText("ADVANCED");
+});
+
 test("offers no advance for a debtor in collective proceedings", async ({ page }) => {
   await pick(page, "FA-2026-0044");
   await page.getByRole("button", { name: "Ask the AI for a decision" }).click();

@@ -8,7 +8,7 @@ const isCI = Boolean(process.env["CI"]);
 // that would finance an invoice another file needs gets a server of its own; the others share
 // one. Not 3000: another application listens there on developer machines.
 const SHARED_PORT = 3100;
-const OWN_PORT = { demo: 3101, verify: 3102 } as const;
+const OWN_PORT = { demo: 3101, verify: 3102, rejection: 3103 } as const;
 const OWN_SPECS = Object.entries(OWN_PORT).map(([name, port]) => ({
   name,
   port,
