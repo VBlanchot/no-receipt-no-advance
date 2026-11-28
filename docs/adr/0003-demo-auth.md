@@ -33,6 +33,10 @@ stays closed, as before.
 - **Whoever can load `/demo` holds the token**: it is in the page they received. `/demo` is
   therefore an operator console, not a public page. This is a **single-operator demo**: it is
   meant to run on the presenter's machine or behind a network the operator controls.
+- So the server does not listen on the network: `npm run dev` and `npm run start` bind to
+  `127.0.0.1` (`package.json`). `/verify` is given the token the same way, and is covered by the
+  same limit. Reaching the app from another machine takes a deliberate act of the operator, who
+  then accepts that every visitor holds the token.
 - Every human decision taken from the page is signed with the one label `demo-operator`. The
   receipt keeps its HMAC only (rule 4), so the page cannot tell two people apart.
 - The token is not written in the repository, in a URL or in browser storage: it lives in the

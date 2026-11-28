@@ -156,6 +156,10 @@ WASM SDK: run `npm run sdk:fetch` once (a download, SHA-256 verified).
   eight checks one by one, from the recomputed hash to the payment of the supplier. It also says
   what a receipt does not prove: that the decision was right, or that the inputs were true.
 
+Both pages receive the API token from their server, so the app is an **operator console**:
+`npm run dev` and `npm run start` listen on `127.0.0.1` only, never on the network
+([ADR 0003](docs/adr/0003-demo-auth.md)).
+
 ⚠️ **Testnet only.** The app refuses any network that is not a Kaspa testnet. Never use a real key.
 
 ## 🔗 Going fully on-chain (testnet)
@@ -312,9 +316,9 @@ until the chain is past the deadline.
 
 | Command                  | Purpose                                                                               |
 | ------------------------ | ------------------------------------------------------------------------------------- |
-| `npm run dev`            | Development server                                                                    |
+| `npm run dev`            | Development server, on the local interface only (127.0.0.1)                           |
 | `npm run build`          | Production build                                                                      |
-| `npm run start`          | Serve the production build                                                            |
+| `npm run start`          | Serve the production build, on the local interface only (127.0.0.1)                   |
 | `npm run lint`           | ESLint with the SonarJS and Next.js rules, no warning allowed                         |
 | `npm run format`         | Rewrite every file with Prettier                                                      |
 | `npm run format:check`   | Check the formatting without writing                                                  |
