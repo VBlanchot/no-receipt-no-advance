@@ -24,7 +24,15 @@ async function repaidView(): Promise<CaseJson> {
 }
 
 function rendered(view: CaseJson): string {
-  const demo = { picked: "nominal", view, busy: null, refusal: null, pick: vi.fn(), send: vi.fn() };
+  const demo = {
+    picked: "nominal",
+    view,
+    busy: null,
+    refusal: null,
+    pick: vi.fn(),
+    send: vi.fn(),
+    resetData: vi.fn(),
+  };
   return renderToStaticMarkup(SettlementStep({ view, demo }));
 }
 

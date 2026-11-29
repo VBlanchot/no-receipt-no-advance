@@ -41,6 +41,11 @@ const STEP_BODIES: Record<CaseStep, (view: CaseJson) => object> = {
   repay: ({ invoice }) => ({ paidSompi: invoice.amount }),
 };
 
+/** Empties the demo data. The route refuses it on any ledger but the mock one. */
+export function resetRequest(): ApiRequest {
+  return { path: "/api/demo-data/reset", body: {} };
+}
+
 export function submitRequest(demoCase: string): ApiRequest {
   return { path: CASES, body: { demoCase } };
 }
