@@ -9,6 +9,8 @@ const HTTP_STATUS = {
   INVALID_TRANSITION: 409,
   DOUBLE_FINANCING: 409,
   GOVERNANCE_REFUSED: 422,
+  /** Demo data can only be emptied on the mock ledger. */
+  RESET_REFUSED: 409,
   INTERNAL: 500,
   // The codes of the Kaspa ledger (kaspa/kaspa-ledger.ts) and of its client (kaspa/client.ts).
   // Their messages name public things only: addresses, transaction ids, amounts, a node's words.

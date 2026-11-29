@@ -3,10 +3,10 @@
 import { useState } from "react";
 
 import { type ApiRequest, askApi } from "@/app/api-client";
-import type { CaseJson, CaseStep } from "@/app/demo/demo-api";
+import { type CaseJson, type CaseStep, resetRequest } from "@/app/demo/demo-api";
 
-/** Everything the page can ask: opening the case, then its steps. */
-export type DemoAction = "submit" | CaseStep;
+/** Everything the page can ask: opening the case, then its steps, or emptying the demo data. */
+export type DemoAction = "submit" | CaseStep | "reset";
 
 interface DemoState {
   /** The key of the demo invoice being walked through. */
@@ -21,6 +21,8 @@ interface DemoState {
 export interface Demo extends DemoState {
   pick(demoCase: string): void;
   send(action: DemoAction, request: ApiRequest): void;
+  /** Forgets every case and registered invoice, so each demo invoice can be submitted again. */
+  resetData(): void;
 }
 
 const NOTHING_PICKED: DemoState = { picked: null, view: null, busy: null, refusal: null };
@@ -41,12 +43,26 @@ export function useDemoCase(token: string): Demo {
     );
   };
 
+  // The case on screen no longer exists once the data is emptied, so the page starts over.
+  const clear = async () => {
+    const answer = await askApi<unknown>({ fetchImpl: fetch, token }, resetRequest());
+    setState((current) =>
+      answer.ok
+        ? NOTHING_PICKED
+        : { ...current, busy: null, refusal: { action: "reset", message: answer.message } },
+    );
+  };
+
   return {
     ...state,
     pick: (demoCase) => setState({ ...NOTHING_PICKED, picked: demoCase }),
     send: (action, request) => {
       setState((current) => ({ ...current, busy: action, refusal: null }));
       void settle(action, request);
+    },
+    resetData: () => {
+      setState((current) => ({ ...current, busy: "reset", refusal: null }));
+      void clear();
     },
   };
 }

@@ -96,6 +96,31 @@ function Steps({ chosen, disclaimer, demo }: StepsProps) {
   );
 }
 
+/**
+ * Each invoice can be financed once (double-financing rule), so a second walk through the demo
+ * needs the data emptied. Offered on the mock ledger only, where nothing real is forgotten.
+ */
+function ResetButton({ demo }: { readonly demo: Demo }) {
+  return (
+    <div className="flex items-center gap-3">
+      {demo.refusal?.action === "reset" && (
+        <p role="alert" className="text-sm text-refused">
+          {demo.refusal.message}
+        </p>
+      )}
+      <button
+        type="button"
+        data-testid="reset-demo"
+        disabled={demo.busy !== null}
+        onClick={demo.resetData}
+        className="rounded-md border border-line px-3 py-1.5 text-sm text-muted hover:border-muted hover:text-text disabled:opacity-40"
+      >
+        {demo.busy === "reset" ? "Resetting…" : "Reset demo data"}
+      </button>
+    </div>
+  );
+}
+
 interface DemoFlowProps {
   /** Handed over by the server component: see docs/adr/0003-demo-auth.md. */
   readonly apiToken: string;
@@ -116,9 +141,10 @@ export function DemoFlow({ apiToken, ledger, network, catalogue }: DemoFlowProps
         right company.
       </PageHeader>
       <ModeBar ledger={ledger} network={network} view={demo.view} />
-      <h2 className="mt-8 mb-3 text-xs tracking-widest text-muted uppercase">
-        Pick a demo invoice
-      </h2>
+      <div className="mt-8 mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xs tracking-widest text-muted uppercase">Pick a demo invoice</h2>
+        {ledger === "mock" && <ResetButton demo={demo} />}
+      </div>
       <CasePicker
         cases={catalogue.cases}
         picked={demo.picked}

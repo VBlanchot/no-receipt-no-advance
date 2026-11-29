@@ -17,7 +17,8 @@ import { caseView } from "@/infrastructure/case-view";
 import { assessFromEnv, type AssessWiring } from "@/infrastructure/composition/assess";
 import { loadEnv } from "@/infrastructure/config/env";
 import { SqlCaseStore } from "@/infrastructure/database/case-store";
-import { type Database, openDatabase } from "@/infrastructure/database/database";
+import { type Database, openDatabase, resetDatabase } from "@/infrastructure/database/database";
+import { DomainError } from "@/infrastructure/errors";
 import { SqlInvoiceRegistry } from "@/infrastructure/database/invoice-registry";
 import { SqlMockBook } from "@/infrastructure/database/mock-book";
 import { createLogger } from "@/infrastructure/logger";
@@ -32,6 +33,8 @@ export interface FinancingService {
   readonly ledger: FinancingLedger;
   /** The rules every case of this process is decided under: shown next to what they capped. */
   readonly policy: GovernancePolicy;
+  /** Where the cases, the invoice registry and the mock ledger are kept. */
+  readonly database: Database;
 }
 
 /**
@@ -65,7 +68,23 @@ export async function buildFinancingService(
     now,
     random: randomBytes,
   });
-  return { workflow, ledger, policy };
+  return { workflow, ledger, policy, database };
+}
+
+/**
+ * Empties the demo data so every demo invoice can be submitted again. Only on the mock ledger: on
+ * Kaspa, forgetting a case would leave its locked funds with no case to release or refund them.
+ */
+export async function resetDemoData(): Promise<{ readonly reset: true }> {
+  const { ledger, database } = await financingService();
+  if (ledger.mode !== "mock") {
+    throw new DomainError(
+      "RESET_REFUSED",
+      "Demo data can only be reset on the mock ledger: on Kaspa, a forgotten case would strand its locked funds.",
+    );
+  }
+  await resetDatabase(database);
+  return { reset: true };
 }
 
 declare global {
