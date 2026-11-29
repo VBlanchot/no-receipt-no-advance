@@ -88,3 +88,21 @@ the first thing a supplier sees.
   debtor page shows the amount and the address).
 - The "Under the hood" panel still shows everything `/demo` shows today.
 - `/demo` is removed or redirects to the supplier journey; README and deck updated.
+
+## Decision (29/11/2026): the light version
+
+A static mockup of the three journeys was built and validated, then the scope was narrowed. The
+goal is to keep the concept and make it readable, not to ship a new product, and the "glass box"
+of `/demo` is what makes the project worth reading: the AI proposing, the code deciding, the
+receipt sealing it, the covenant refusing. Hiding it behind a polished consumer UI would hide the
+point.
+
+So `/demo` keeps its six steps and gains a layer for a visitor who knows nothing of the mechanism:
+
+- **Done:** each step title says who acts, and each step opens with one plain sentence read from
+  the case (`src/app/demo/headlines.ts`). The sentences never say a mock escrow is enforced by
+  Kaspa, nor that funds are locked before they are. A story introduces the page, and a "Reset
+  demo data" button (mock ledger only) lets a visitor walk the same invoice twice.
+- **Next:** show Kaspa where it acts (the lock, with its rules and a link to the explorer) and a
+  "Why Kaspa · Try to cheat" page with the node's real refusals from `docs/proofs.md`.
+- **Deferred:** separate supplier, financier and debtor spaces, roles and amounts in euros.

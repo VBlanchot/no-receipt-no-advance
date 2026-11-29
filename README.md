@@ -24,8 +24,10 @@ receipt of the decision that allows it._
 
 </div>
 
-> 🚧 Built live at the "Build AI on Kaspa" hackathon (EPITA, 28/11/2026). This README grows with
-> the code: each section appears once what it describes works.
+> 🚧 Built live at the "Build AI on Kaspa" hackathon (EPITA, 28/11/2026), then reworked. This
+> README grows with the code: each section appears once what it describes works. **The reasoning
+> behind it** (why this subject, what was dropped, what changed after the hackathon) is in
+> [`docs/JOURNEY.md`](docs/JOURNEY.md); the open work in [`tickets/`](tickets/ROADMAP.md).
 
 ## 📑 Table of contents
 
@@ -136,8 +138,11 @@ What these runs do not cover, as [ADR 0001](docs/adr/0001-covenant-vs-payload.md
 - **The script does not read a receipt.** It commits to 32 bytes: a forged receipt is stopped by
   the ledger, which cannot rebuild the address, not by the node. The script does not bind the
   payload either.
-- **No script enforces the repayment split.** The one repayment that ran on testnet-10 is an
-  ordinary payment from the financier's wallet; the debtor is not on chain.
+- **The app's repayment is not enforced by a script yet.** The repayment of the guided demo is an
+  ordinary payment from the financier's wallet; the debtor is not on chain. A separate repayment
+  covenant that forces the split (financier first, supplier the balance) has since been proven on
+  testnet-10, with three non-compliant spends rejected by the node
+  ([ADR 0004](docs/adr/0004-repayment-covenant.md)); it is not wired into the app.
 - **The workflow's own expiry has not run on Kaspa.** The run called `expire` on the ledger with a
   deadline a few minutes ahead. The early refund was refused on its lock time; a refund lying
   about its lock time was not submitted.
@@ -168,8 +173,10 @@ to a `libsql://` URL, and `DATABASE_AUTH_TOKEN`, to use a [Turso](https://turso.
 instead: the same schema, shared by every instance of an online deploy.
 
 - **[`/demo`](http://localhost:3000/demo)** walks one of seven demo invoices through its six steps:
-  invoice, AI proposal, governance, receipt, advance, repayment or expiry. The ledger, the escrow
-  mode, the decision source, the research mode and the AI cost stay on screen.
+  invoice, AI proposal, governance, receipt, advance, repayment or expiry. Each step opens with one
+  plain sentence; the ledger, the escrow mode, the decision source, the research mode and the AI
+  cost stay on screen. An invoice can be financed once, so on the mock ledger a **Reset demo data**
+  button empties the database to walk it again.
 - **[`/verify`](http://localhost:3000/verify)** takes the receipt downloaded at step 4 and answers
   eight checks one by one, from the recomputed hash to the payment of the supplier. It also says
   what a receipt does not prove: that the decision was right, or that the inputs were true.
