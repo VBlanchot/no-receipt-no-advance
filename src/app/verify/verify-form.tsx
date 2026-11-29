@@ -63,7 +63,7 @@ function ReceiptField({ value, onEdit }: FieldProps) {
           rows={14}
           spellCheck={false}
           value={value}
-          placeholder='{ "schema": "nrna/1", … }'
+          placeholder='{ "schema": "nrna/2", … }'
           onChange={(event) => onEdit(event.target.value)}
           onDragOver={(event) => event.preventDefault()}
           onDrop={drop}

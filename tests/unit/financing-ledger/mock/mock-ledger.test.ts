@@ -5,6 +5,7 @@ import { MOCK_FINANCIER_ADDRESS, MockLedger } from "@/financing-ledger/mock/mock
 import { receiptHash } from "@/financing-ledger/receipt";
 
 import { DEADLINE, receiptJson, SUPPLIER_ADDRESS } from "../../../fixtures/batipro";
+import { memoryMockBook } from "../../../fixtures/database";
 
 const STRANGER_ADDRESS = "kaspatest:qqstranger7ulu4c25dh7fzec9zjyrmlhnkzrg4wmf89q7gzr3gfrsj";
 const TXID_SHAPE = /^[0-9a-f]{64}$/;
@@ -25,17 +26,17 @@ function receiptWith(output: Partial<Output>, caseId = receiptJson.caseId): Deci
 
 const receipt = receiptWith({});
 /** One character of one reason: the smallest change a forger could try. */
-const tampered = receiptWith({ reasons: ["Debtor has no insolvency proceedings on record!"] });
+const tampered = receiptWith({ modelReasons: ["Debtor has no insolvency proceedings on record!"] });
 
 /** A ledger with a clock the test moves by hand. */
-function ledgerAt(start: Date) {
+async function ledgerAt(start: Date) {
   const clock = { now: start };
-  return { clock, ledger: new MockLedger(() => clock.now) };
+  return { clock, ledger: new MockLedger(() => clock.now, await memoryMockBook()) };
 }
 
 /** A ledger where BatiPro's escrow is already funded. */
 async function funded(start = BEFORE_DEADLINE) {
-  const { clock, ledger } = ledgerAt(start);
+  const { clock, ledger } = await ledgerAt(start);
   return { clock, ledger, escrow: await ledger.lockFunds(receipt, DEADLINE) };
 }
 
@@ -45,8 +46,8 @@ async function advanced() {
 }
 
 describe("MockLedger.lockFunds", () => {
-  it("says how it guards an advance before any fund is locked: by payload, not by script", () => {
-    expect(ledgerAt(BEFORE_DEADLINE).ledger.escrowMode).toBe("payload");
+  it("says how it guards an advance before any fund is locked: by payload, not by script", async () => {
+    expect((await ledgerAt(BEFORE_DEADLINE)).ledger.escrowMode).toBe("payload");
   });
 
   it("says it is a mock, and never calls its escrow a covenant", async () => {
@@ -89,7 +90,7 @@ describe("MockLedger.lockFunds", () => {
   });
 
   it("refuses to lock funds on a receipt that records a refusal", async () => {
-    const { ledger } = ledgerAt(BEFORE_DEADLINE);
+    const { ledger } = await ledgerAt(BEFORE_DEADLINE);
     const refusal = receiptWith({ decision: "refuse", advanceSompi: "0" });
 
     await expect(ledger.lockFunds(refusal, DEADLINE)).rejects.toThrow(
@@ -98,7 +99,7 @@ describe("MockLedger.lockFunds", () => {
   });
 
   it("refuses to lock a grant of zero sompi", async () => {
-    const { ledger } = ledgerAt(BEFORE_DEADLINE);
+    const { ledger } = await ledgerAt(BEFORE_DEADLINE);
 
     await expect(ledger.lockFunds(receiptWith({ advanceSompi: "0" }), DEADLINE)).rejects.toThrow(
       "An amount is strictly positive.",
@@ -106,7 +107,7 @@ describe("MockLedger.lockFunds", () => {
   });
 
   it("refuses a deadline that is not a UTC instant, and locks nothing", async () => {
-    const { ledger } = ledgerAt(BEFORE_DEADLINE);
+    const { ledger } = await ledgerAt(BEFORE_DEADLINE);
 
     await expect(ledger.lockFunds(receipt, "2027-01-27")).rejects.toThrow();
     await expect(ledger.lockFunds(receipt, DEADLINE)).resolves.toMatchObject({ amount: ADVANCE });
@@ -180,7 +181,7 @@ describe("MockLedger.releaseAdvance", () => {
 
   it("refuses an escrow in which this ledger never locked funds", async () => {
     const { escrow } = await funded();
-    const { ledger } = ledgerAt(BEFORE_DEADLINE);
+    const { ledger } = await ledgerAt(BEFORE_DEADLINE);
 
     await expect(ledger.releaseAdvance(escrow, receipt)).rejects.toThrow(
       `Spend refused (advance): no funds are locked at ${escrow.address}.`,
@@ -348,7 +349,7 @@ describe("MockLedger.readAnchor", () => {
 
 describe("MockLedger.escrowAddress", () => {
   it("gives, with nothing locked, the address lockFunds then funds", async () => {
-    const { ledger } = ledgerAt(BEFORE_DEADLINE);
+    const { ledger } = await ledgerAt(BEFORE_DEADLINE);
 
     const address = ledger.escrowAddress(receipt);
     const escrow = await ledger.lockFunds(receipt, DEADLINE);
@@ -357,7 +358,7 @@ describe("MockLedger.escrowAddress", () => {
   });
 
   it("locks nothing by itself: the escrow can still be funded, once", async () => {
-    const { ledger } = ledgerAt(BEFORE_DEADLINE);
+    const { ledger } = await ledgerAt(BEFORE_DEADLINE);
     ledger.escrowAddress(receipt);
     ledger.escrowAddress(receipt);
 

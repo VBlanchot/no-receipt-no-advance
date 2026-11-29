@@ -141,7 +141,8 @@ describe("the expiry of a receipt-bound escrow", () => {
     if (lockTx === undefined || refundTx === undefined) {
       throw new Error("Two accepted transactions were expected: the lock, then the refund.");
     }
-    expect(run.receipt.output).toMatchObject({ decision: "grant", advanceSompi: "1080000000" });
+    expect(run.demoCase).toBe("second-lot");
+    expect(run.receipt.output).toMatchObject({ decision: "grant", advanceSompi: "810000000" });
     expect(Date.parse(run.escrow.deadline)).toBeGreaterThan(NOW.getTime());
     expect(run.deadlineDaa).toBeGreaterThanOrEqual(635_340_000n + 1_800n);
     expect(run.early).toMatchObject({ daaScore: 635_340_000n, accepted: false, code: "REJECTED" });

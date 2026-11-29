@@ -3,7 +3,7 @@
 import { parseArgs } from "node:util";
 
 const USAGE =
-  "Usage: node scripts/prove-covenant.mjs [--submit --financier-key <file> --supplier <address>]";
+  "Usage: node scripts/prove-{covenant,repayment}.mjs [--submit --financier-key <file> --supplier <address>]";
 
 /**
  * Without `--submit` nothing leaves the machine, so a real key has no business there: the dry

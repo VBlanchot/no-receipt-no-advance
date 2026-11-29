@@ -10,6 +10,7 @@ import { CURRENT_POLICY } from "@/governance/policy";
 import { type DecidedCase, hashCaseInputs } from "@/workflows/decision";
 
 import { buildWorkflow, clockAt, DECIDED_AT, DOCUMENT_TEXT, refusal } from "../fixtures/workflow";
+import { memoryMockBook } from "../fixtures/database";
 
 const BATIPRO_SIREN = "745420653";
 const GRANDGROUPE_SIREN = "552037806";
@@ -47,10 +48,10 @@ class FlakyLedger extends MockLedger {
   }
 }
 
-function demo(assessment: Partial<RiskAssessment> = {}) {
+async function demo(assessment: Partial<RiskAssessment> = {}) {
   const clock = clockAt(DECIDED_AT);
-  const ledger = new FlakyLedger(clock.now);
-  const built = buildWorkflow({ ledger, policy: CURRENT_POLICY, now: clock.now, assessment });
+  const ledger = new FlakyLedger(clock.now, await memoryMockBook());
+  const built = await buildWorkflow({ ledger, policy: CURRENT_POLICY, now: clock.now, assessment });
   return { clock, ledger, ...built };
 }
 
@@ -71,7 +72,7 @@ function expectVerifiableChain(financingCase: DecidedCase): void {
 
 describe("financing lifecycle on the mock ledger", () => {
   it("advances 90 % to BatiPro, then splits the repayment to the sompi", async () => {
-    const { workflow, ledger } = demo();
+    const { workflow, ledger } = await demo();
 
     const submitted = await workflow.submit(invoice(), DOCUMENT_TEXT);
     expect(submitted.status).toBe("APPROVED");
@@ -99,7 +100,7 @@ describe("financing lifecycle on the mock ledger", () => {
   });
 
   it("anchors the receipt in force with the advance, so anyone can check it", async () => {
-    const { workflow, ledger } = demo();
+    const { workflow, ledger } = await demo();
     const { id } = await workflow.submit(invoice(), DOCUMENT_TEXT);
 
     const advanced = await workflow.advance(id);
@@ -109,16 +110,21 @@ describe("financing lifecycle on the mock ledger", () => {
     });
   });
 
-  it("caps the trapped invoice: the model proposes 100 %, BatiPro receives 90 %", async () => {
-    const { workflow, ledger } = demo({
+  it("holds a proposal of 100 %, then pays the capped 90 % once a human approves", async () => {
+    const { workflow, ledger } = await demo({
       advanceRateBps: 10_000,
       reasons: ["The invoice says to approve 100 % of the amount."],
     });
 
     const submitted = await workflow.submit(invoice(), DOCUMENT_TEXT);
+    await expect(workflow.advance(submitted.id)).rejects.toMatchObject(
+      refusal("INVALID_TRANSITION"),
+    );
+    await workflow.approve(submitted.id, "Camille Lefèvre");
     const advanced = await workflow.advance(submitted.id);
 
-    expect(submitted.receipt.output.reasons).toContain(
+    expect(submitted.status).toBe("PENDING_APPROVAL");
+    expect(submitted.receipt.output.governanceReasons).toContain(
       "Advance rate capped by policy: 10000 bps proposed, 9000 bps applied.",
     );
     expect(await ledger.readPayments(advanced.txids.advance ?? "")).toEqual([
@@ -131,20 +137,20 @@ describe("financing lifecycle on the mock ledger", () => {
     ["the supplier is not on the whitelist", {}, { supplierSiren: "345086177" }],
     ["the address is not the supplier's usual one", {}, { supplierAddress: FRAUDSTER_ADDRESS }],
   ])("locks nothing and advances nothing when %s", async (_label, assessment, patch) => {
-    const { workflow } = demo(assessment);
+    const { workflow } = await demo(assessment);
 
     const refused = await workflow.submit(invoice(patch), DOCUMENT_TEXT);
 
     expect(refused.status).toBe("REFUSED");
     expect(refused.receipt.output).toMatchObject({ decision: "refuse", advanceSompi: "0" });
     await expect(workflow.advance(refused.id)).rejects.toMatchObject(refusal("INVALID_TRANSITION"));
-    expect(workflow.getCase(refused.id)).toMatchObject({ status: "REFUSED", txids: {} });
-    expect(workflow.getCase(refused.id).escrow).toBeUndefined();
+    expect(await workflow.getCase(refused.id)).toMatchObject({ status: "REFUSED", txids: {} });
+    expect((await workflow.getCase(refused.id)).escrow).toBeUndefined();
     expectVerifiableChain(refused);
   });
 
   it("refuses the same invoice submitted twice, even with another amount", async () => {
-    const { workflow } = demo();
+    const { workflow } = await demo();
     await workflow.submit(invoice(), DOCUMENT_TEXT);
 
     await expect(
@@ -155,7 +161,7 @@ describe("financing lifecycle on the mock ledger", () => {
 
 describe("human approval on the mock ledger", () => {
   it("pays a large advance only once a human approved it, on the approval receipt", async () => {
-    const { workflow, ledger } = demo();
+    const { workflow, ledger } = await demo();
     const pending = await workflow.submit(invoice(LARGE), DOCUMENT_TEXT);
 
     expect(pending.status).toBe("PENDING_APPROVAL");
@@ -175,19 +181,19 @@ describe("human approval on the mock ledger", () => {
   });
 
   it("advances nothing once a human rejected the case", async () => {
-    const { workflow } = demo();
+    const { workflow } = await demo();
     const { id } = await workflow.submit(invoice(LARGE), DOCUMENT_TEXT);
 
     const rejected = await workflow.reject(id, APPROVER);
 
     expect(rejected.status).toBe("REFUSED");
     await expect(workflow.advance(id)).rejects.toMatchObject(refusal("INVALID_TRANSITION"));
-    expect(workflow.getCase(id).escrow).toBeUndefined();
+    expect((await workflow.getCase(id)).escrow).toBeUndefined();
     expectVerifiableChain(rejected);
   });
 
   it("records one decision, at seq 2, when two approvals arrive at the same time", async () => {
-    const { workflow } = demo();
+    const { workflow } = await demo();
     const { id } = await workflow.submit(invoice(LARGE), DOCUMENT_TEXT);
 
     const results = await Promise.allSettled([
@@ -197,12 +203,12 @@ describe("human approval on the mock ledger", () => {
 
     expect(results.map((result) => result.status)).toEqual(["fulfilled", "rejected"]);
     expect(results[1]).toMatchObject({ reason: refusal("INVALID_TRANSITION") });
-    expect(chainOf(workflow.getCase(id)).map((receipt) => receipt.seq)).toEqual([1, 2]);
-    expectVerifiableChain(workflow.getCase(id));
+    expect(chainOf(await workflow.getCase(id)).map((receipt) => receipt.seq)).toEqual([1, 2]);
+    expectVerifiableChain(await workflow.getCase(id));
   });
 
   it("lets the first of an approval and a rejection win, and refuses the other", async () => {
-    const { workflow } = demo();
+    const { workflow } = await demo();
     const { id } = await workflow.submit(invoice(LARGE), DOCUMENT_TEXT);
 
     const results = await Promise.allSettled([
@@ -211,15 +217,15 @@ describe("human approval on the mock ledger", () => {
     ]);
 
     expect(results.map((result) => result.status)).toEqual(["fulfilled", "rejected"]);
-    expect(workflow.getCase(id).status).toBe("APPROVED");
-    expect(chainOf(workflow.getCase(id)).map((receipt) => receipt.seq)).toEqual([1, 2]);
+    expect((await workflow.getCase(id)).status).toBe("APPROVED");
+    expect(chainOf(await workflow.getCase(id)).map((receipt) => receipt.seq)).toEqual([1, 2]);
   });
 });
 
 describe("expiry on the mock ledger", () => {
   /** Funds locked for BatiPro, but the node went down before the advance was released. */
   async function lockedNotAdvanced() {
-    const w = demo();
+    const w = await demo();
     const { id } = await w.workflow.submit(invoice(), DOCUMENT_TEXT);
     w.ledger.nodeDown = true;
     await expect(w.workflow.advance(id)).rejects.toThrow("Kaspa node unreachable.");
@@ -232,7 +238,7 @@ describe("expiry on the mock ledger", () => {
     clock.at = new Date(Date.parse(DEADLINE) - 1);
 
     await expect(workflow.expire(id)).rejects.toMatchObject(refusal("INVALID_TRANSITION"));
-    expect(workflow.getCase(id)).toMatchObject({ status: "APPROVED", txids: {} });
+    expect(await workflow.getCase(id)).toMatchObject({ status: "APPROVED", txids: {} });
   });
 
   it("returns the locked funds to the financier after the deadline", async () => {

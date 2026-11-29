@@ -18,10 +18,11 @@ import { decideDemoCase, demoWorkflow, tamperOneByte } from "./decision.mjs";
 /** The sound invoice of the demo: 10 KAS owed by VINCI, so an advance of 9 KAS. */
 const ADVANCE_CASE = "nominal";
 /**
- * Another invoice, because an invoice is financed once. Its advance is locked and never paid;
- * that governance capped it first is told by its receipt, and is not what this part proves.
+ * Another sound invoice, because an invoice is financed once, and one that governance approves
+ * by itself: funds are only locked on a receipt that grants with no human left to ask. Its
+ * advance is locked and never paid.
  */
-const EXPIRY_CASE = "trapped";
+const EXPIRY_CASE = "second-lot";
 /** About three minutes of testnet-10: time to lock and to be refused, not long to wait after. */
 const REFUND_DELAY_DAA = 1_800n;
 const DEADLINE_STEP_MS = 10_000;
@@ -140,7 +141,7 @@ export async function runAdvance(bench) {
   const ledger = probingLedger(bench, (recorded) => {
     refusals = recorded;
   });
-  const workflow = demoWorkflow(ledger, bench.now);
+  const workflow = await demoWorkflow(ledger, bench.now);
   const decided = await decideDemoCase(workflow, ADVANCE_CASE);
   const advanced = await workflow.advance(decided.id);
   const { invoice, receipt, txids } = advanced;
@@ -249,7 +250,7 @@ async function chainPast(bench, deadlineDaa) {
  */
 export async function runExpiry(bench) {
   const { ledger } = bench;
-  const decided = await decideDemoCase(demoWorkflow(ledger, bench.now), EXPIRY_CASE);
+  const decided = await decideDemoCase(await demoWorkflow(ledger, bench.now), EXPIRY_CASE);
   const { invoice, receipt } = decided;
   const deadline = firstDeadlineAt(
     (await bench.daaScore()) + REFUND_DELAY_DAA,

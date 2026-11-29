@@ -2,7 +2,7 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 
 import canonicalize from "canonicalize";
 
-import { DecisionReceipt, Salt } from "@/domain/entities";
+import { CurrentReceipt, type DecisionReceipt, Salt } from "@/domain/entities";
 
 const SALT_BYTES = 16;
 // Buffer.from(text, "hex") stops silently at the first invalid character, which would commit to
@@ -79,12 +79,12 @@ function nextLink(previous: DecisionReceipt | null): ChainLink {
  * The result goes through the schema, which refuses a client named in clear.
  */
 export function buildReceipt(
-  parts: Omit<DecisionReceipt, "schema" | keyof ChainLink>,
+  parts: Omit<CurrentReceipt, "schema" | keyof ChainLink>,
   previous: DecisionReceipt | null,
-): DecisionReceipt {
-  return DecisionReceipt.parse({
+): CurrentReceipt {
+  return CurrentReceipt.parse({
     ...parts,
-    schema: DecisionReceipt.shape.schema.value,
+    schema: CurrentReceipt.shape.schema.value,
     ...nextLink(previous),
   });
 }

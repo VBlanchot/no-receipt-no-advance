@@ -31,11 +31,18 @@ function aiOf({ source, model, usage }: DecisionReceipt) {
  * to be paid at, it shows the fake-supplier fraud without a word.
  */
 function rulesOf(policy: GovernancePolicy, supplierSiren: string) {
-  const { version, advanceRateCapBps, invoiceCapSompi, approvalThresholdSompi, financierFeeBps } =
-    policy;
+  const {
+    version,
+    advanceRateCapBps,
+    scoreBands,
+    invoiceCapSompi,
+    approvalThresholdSompi,
+    financierFeeBps,
+  } = policy;
   return {
     version,
     advanceRateCapBps,
+    scoreBands,
     invoiceCapSompi,
     approvalThresholdSompi,
     financierFeeBps,

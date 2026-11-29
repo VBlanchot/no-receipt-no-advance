@@ -5,8 +5,8 @@ import { renderComparison } from "@/agents/comparison/report";
 import { installedChatModels } from "@/agents/providers/ollama";
 
 /**
- * The model comparison, end to end: find the models that can be asked, ask each one the five demo
- * cases, render what was measured. Everything that touches the outside (environment, network,
+ * The model comparison, end to end: find the models that can be asked, ask each one every demo
+ * case, render what was measured. Everything that touches the outside (environment, network,
  * research, clock, console) is handed in, so the tests run it offline.
  */
 

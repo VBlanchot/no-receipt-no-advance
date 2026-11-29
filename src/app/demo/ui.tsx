@@ -92,11 +92,13 @@ interface StepProps {
   readonly title: string;
   /** Shown instead of the content while the case has not reached this step. */
   readonly waiting: string;
+  /** One plain sentence above the details, for a visitor who knows nothing of the mechanism. */
+  readonly headline?: string | undefined;
   readonly children: ReactNode;
 }
 
 /** A step is always listed, so the whole lifecycle is on the page before anything happened. */
-export function Step({ number, title, waiting, children }: StepProps) {
+export function Step({ number, title, waiting, headline, children }: StepProps) {
   const reached = Boolean(children);
   return (
     <section data-testid={`step-${number}`} className="grid grid-cols-[2.5rem_1fr] gap-4">
@@ -105,6 +107,11 @@ export function Step({ number, title, waiting, children }: StepProps) {
       </span>
       <div className="min-w-0 border-l border-line pb-10 pl-6">
         <h2 className={`mb-4 text-lg font-semibold ${reached ? "" : "text-muted"}`}>{title}</h2>
+        {reached && headline && (
+          <p data-testid={`headline-${number}`} className="mb-5 text-lg leading-snug">
+            {headline}
+          </p>
+        )}
         {reached ? children : <p className="text-sm text-muted">{waiting}</p>}
       </div>
     </section>

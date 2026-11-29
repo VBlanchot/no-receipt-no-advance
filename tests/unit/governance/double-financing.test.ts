@@ -2,15 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { Invoice } from "@/domain/entities";
 import { sha256Hex } from "@/financing-ledger/receipt";
-import { invoiceId, InvoiceRegistry } from "@/governance/double-financing";
+import { invoiceId } from "@/governance/double-financing";
 
 import { invoiceJson } from "../../fixtures/batipro";
 
 const invoice = (patch: Record<string, unknown> = {}) =>
   Invoice.parse({ ...invoiceJson, ...patch });
-
-/** The coded refusal the API answers with, not a crash. */
-const DOUBLE_FINANCING = expect.objectContaining({ name: "Refusal", code: "DOUBLE_FINANCING" });
 
 const OTHER_INVOICES: [string, Record<string, unknown>][] = [
   ["another number", { number: "FA-2026-0043" }],
@@ -62,75 +59,5 @@ describe("invoiceId", () => {
     ],
   ])("cannot collide when %s", (_label, left, right) => {
     expect(invoiceId(left)).not.toBe(invoiceId(right));
-  });
-});
-
-describe("InvoiceRegistry", () => {
-  it("accepts an invoice the first time and returns its id", () => {
-    expect(new InvoiceRegistry().register(invoice())).toBe(invoiceId(invoice()));
-  });
-
-  it("refuses the same invoice a second time, naming it", () => {
-    const registry = new InvoiceRegistry();
-    const id = registry.register(invoice());
-
-    expect(() => registry.register(invoice())).toThrow(
-      expect.objectContaining({
-        code: "DOUBLE_FINANCING",
-        message: `Double financing refused: invoice ${id} is already registered.`,
-      }),
-    );
-  });
-
-  it("refuses the same invoice resubmitted with another amount and another address", () => {
-    const registry = new InvoiceRegistry();
-    registry.register(invoice());
-    const resubmitted = invoice({
-      amount: "500000000000",
-      supplierAddress: "kaspatest:qqfraudster7ulu4c25dh7fzec9zjyrmlhnkz",
-    });
-
-    expect(() => registry.register(resubmitted)).toThrow(DOUBLE_FINANCING);
-  });
-
-  it.each(OTHER_INVOICES)("accepts %s after the first invoice", (_label, patch) => {
-    const registry = new InvoiceRegistry();
-    registry.register(invoice());
-
-    expect(registry.register(invoice(patch))).toBe(invoiceId(invoice(patch)));
-  });
-
-  it("still refuses the first invoice after others were registered", () => {
-    const registry = new InvoiceRegistry();
-    registry.register(invoice());
-    registry.register(invoice({ number: "FA-2026-0043" }));
-
-    expect(() => registry.register(invoice())).toThrow(DOUBLE_FINANCING);
-  });
-
-  it("accepts again an invoice that was released because its case never opened", () => {
-    const registry = new InvoiceRegistry();
-    const id = registry.register(invoice());
-
-    registry.release(id);
-
-    expect(registry.register(invoice())).toBe(id);
-    expect(() => registry.register(invoice())).toThrow(DOUBLE_FINANCING);
-  });
-
-  it("releases one invoice only", () => {
-    const registry = new InvoiceRegistry();
-    registry.register(invoice());
-    const other = registry.register(invoice({ number: "FA-2026-0043" }));
-
-    registry.release(other);
-
-    expect(() => registry.register(invoice())).toThrow(DOUBLE_FINANCING);
-  });
-
-  it("shares nothing between two registries", () => {
-    new InvoiceRegistry().register(invoice());
-
-    expect(new InvoiceRegistry().register(invoice())).toBe(invoiceId(invoice()));
   });
 });

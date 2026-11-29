@@ -1,7 +1,8 @@
 import { z } from "zod";
 
 import { fetchJson, type SourceFailure, type SourceResult } from "@/agents/research/fetch-json";
-import { lookupDay, type ResearchFact } from "@/agents/research/types";
+import { lookupDay } from "@/agents/research/types";
+import type { ResearchFact } from "@/domain/entities";
 import type { Env } from "@/infrastructure/config/env";
 
 /** Vane reads this as a user preference about the form of its answer. It holds no decision rule. */

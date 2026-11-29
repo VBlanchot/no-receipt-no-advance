@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { POST as POST_CASE } from "@/app/api/cases/route";
 import { POST } from "@/app/api/verify/route";
-import type { DecisionReceipt } from "@/domain/entities";
+import type { CurrentReceipt } from "@/domain/entities";
 
 import { apiError, call, offlineApi } from "../../../../fixtures/api";
 import { advance, decided } from "../../../../fixtures/api-lifecycle";
@@ -29,11 +29,11 @@ async function paidReceipt() {
 }
 
 /** One character of the first reason: the smallest change a forger could try. */
-function modified(receipt: DecisionReceipt): DecisionReceipt {
-  const [first = "", ...others] = receipt.output.reasons;
+function modified(receipt: CurrentReceipt): CurrentReceipt {
+  const [first = "", ...others] = receipt.output.governanceReasons;
   return {
     ...receipt,
-    output: { ...receipt.output, reasons: [`${first.slice(0, -1)}!`, ...others] },
+    output: { ...receipt.output, governanceReasons: [`${first.slice(0, -1)}!`, ...others] },
   };
 }
 

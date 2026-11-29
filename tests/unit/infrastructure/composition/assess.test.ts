@@ -57,6 +57,7 @@ describe("assessFromEnv on an empty environment", () => {
       model: { provider: "seed", name: "seed", promptHash: sha256Hex(RISK_PROMPT_V1) },
       usage: NO_USAGE,
       research: { engine: "vane", mode: "cache", sourcesHash: sourcesHash([]), queriedAt: NOW },
+      researchFacts: [],
     });
     expect(requests).toEqual([]);
     expect(log.warn).not.toHaveBeenCalled();

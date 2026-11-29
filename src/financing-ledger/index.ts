@@ -22,7 +22,7 @@ import {
   KaspaLedger,
   type KaspaLedgerDeps,
 } from "@/financing-ledger/kaspa/kaspa-ledger";
-import { MockLedger } from "@/financing-ledger/mock/mock-ledger";
+import { type MockBook, MockLedger } from "@/financing-ledger/mock/mock-ledger";
 import type { FinancingLedger } from "@/financing-ledger/types";
 import type { Env } from "@/infrastructure/config/env";
 
@@ -57,6 +57,8 @@ interface LedgerWiring<Sdk> {
   readonly env: Pick<Env, "LEDGER" | "KASPA_NETWORK" | "KASPA_FINANCIER_KEY_FILE">;
   /** The clock of the mock ledger. On Kaspa, time is the network's. */
   readonly now: () => Date;
+  /** Where the mock ledger keeps its escrows and transactions. On Kaspa, the chain keeps them. */
+  readonly mockBook: MockBook;
   /** The indexer and the pauses of the Kaspa ledger. */
   readonly web: Web;
   /** Called for `LEDGER=kaspa` only, and once: `loadKaspaSdk` in production. */
@@ -94,5 +96,7 @@ export async function selectLedger<
   Key extends FinancierKey,
   Resolver,
 >(wiring: LedgerWiring<KaspaSdk<Tx, Utxo, Key, Resolver>>): Promise<FinancingLedger> {
-  return wiring.env.LEDGER === "kaspa" ? kaspaLedger(wiring) : new MockLedger(wiring.now);
+  return wiring.env.LEDGER === "kaspa"
+    ? kaspaLedger(wiring)
+    : new MockLedger(wiring.now, wiring.mockBook);
 }

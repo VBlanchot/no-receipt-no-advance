@@ -33,7 +33,7 @@ describe("POST /api/cases/[id]/approve", () => {
   it("names the approver by HMAC reference only, never in clear", async () => {
     const { body } = await approve(await decided("large"));
 
-    expect(body.decision.reasons.at(-1)).toMatch(
+    expect(body.decision.governanceReasons.at(-1)).toMatch(
       /^Approved by a human approver, hmac:[0-9a-f]{64}\.$/,
     );
     expect(JSON.stringify(body)).not.toContain(APPROVER);

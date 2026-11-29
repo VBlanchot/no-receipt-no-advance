@@ -9,8 +9,10 @@ import { recallCase } from "../../src/agents/research/recall.ts";
 import { memoryCache } from "../../src/agents/research/research-cache.ts";
 import { assessRisk } from "../../src/agents/risk-agent.ts";
 import { DecisionReceipt } from "../../src/domain/entities.ts";
-import { InvoiceRegistry } from "../../src/governance/double-financing.ts";
 import { CURRENT_POLICY } from "../../src/governance/policy.ts";
+import { SqlCaseStore } from "../../src/infrastructure/database/case-store.ts";
+import { openDatabase } from "../../src/infrastructure/database/database.ts";
+import { SqlInvoiceRegistry } from "../../src/infrastructure/database/invoice-registry.ts";
 import { FinancingWorkflow } from "../../src/workflows/financing.ts";
 
 const HMAC_SECRET_BYTES = 32;
@@ -24,10 +26,13 @@ const HMAC_SECRET_BYTES = 32;
  * nothing: no fact, and a trace that says so ("cache", the hash of an empty list of sources), so
  * the absence of research is in the inputs the receipt commits to.
  *
+ * The database is in memory: a run records its cases on chain and in docs/proofs, and leaves
+ * nothing in the application's own database.
+ *
  * @param {import("../../src/financing-ledger/types.ts").FinancingLedger} ledger
  * @param {() => Date} now
  */
-export function demoWorkflow(ledger, now) {
+export async function demoWorkflow(ledger, now) {
   const unresearched = { cache: memoryCache(), clock: now };
   /** @type {import("../../src/workflows/decision.ts").AssessRisk} */
   const assess = async ({ invoice, documentText }) => {
@@ -37,12 +42,13 @@ export function demoWorkflow(ledger, now) {
       { provider: null, seedFor: seedAssessmentFor },
     );
   };
+  const database = await openDatabase({ DATABASE_URL: ":memory:" });
   return new FinancingWorkflow({
     ledger,
     policy: CURRENT_POLICY,
     assess,
-    registry: new InvoiceRegistry(),
-    cases: new Map(),
+    registry: new SqlInvoiceRegistry(database),
+    cases: new SqlCaseStore(database),
     hmacSecret: randomBytes(HMAC_SECRET_BYTES).toString("hex"),
     now,
     random: randomBytes,

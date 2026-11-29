@@ -3,7 +3,7 @@
  * than it is. A receipt records a decision; it does not vouch for it.
  */
 const PROVES = [
-  "Which decision was made: grant or refuse, the capped amount, the supplier address and the reasons.",
+  "Which decision was made: grant or refuse, the capped amount, the supplier address, the rules that decided and the reasons the model claimed.",
   "By which model and prompt version, under which policy (promptHash, policyHash), and from which source: seed, live or seed-fallback.",
   "On which inputs, as a salted hash (inputHash), and when: the timestamp, then the date of the anchor.",
   "That the escrow address is derived from this exact receipt, and that the advance paid the supplier the receipt amount.",

@@ -65,5 +65,6 @@ export async function assessRisk(input: RiskInput, deps: RiskDeps): Promise<Risk
     assessment: output,
     model: { ...model, promptHash: PROMPT_HASH },
     research: input.research.trace,
+    researchFacts: input.research.facts,
   };
 }

@@ -13,6 +13,13 @@ import { InvoiceStep } from "@/app/demo/steps/invoice-step";
 import { ReceiptStep } from "@/app/demo/steps/receipt-step";
 import { SettlementStep } from "@/app/demo/steps/settlement-step";
 import { Step } from "@/app/demo/ui";
+import {
+  advanceHeadline,
+  aiHeadline,
+  receiptHeadline,
+  rulesHeadline,
+  settlementHeadline,
+} from "@/app/demo/headlines";
 import { type Demo, useDemoCase } from "@/app/demo/use-demo-case";
 import { PageHeader } from "@/app/page-header";
 
@@ -27,16 +34,30 @@ interface DecidedProps {
   readonly demo: Demo;
 }
 
-/** The steps one decision fills at once: the API answers a submission with all of them. */
+/**
+ * The steps one decision fills at once: the API answers a submission with all of them. Each title
+ * says who acts, so the page reads as a story before it reads as a trace.
+ */
 const DECIDED_STEPS: readonly {
   readonly number: number;
   readonly title: string;
+  readonly headline: (view: CaseJson) => string;
   readonly Body: (props: DecidedProps) => ReactNode;
 }[] = [
-  { number: 2, title: "AI decision: a proposal", Body: DecisionStep },
-  { number: 3, title: "Governance: what the code allows", Body: GovernanceStep },
-  { number: 4, title: "Decision receipt", Body: ReceiptStep },
-  { number: 5, title: "Advance: lock, then release", Body: AdvanceStep },
+  { number: 2, title: "The AI gives its opinion", headline: aiHeadline, Body: DecisionStep },
+  { number: 3, title: "The rules decide", headline: rulesHeadline, Body: GovernanceStep },
+  {
+    number: 4,
+    title: "The decision is sealed in a receipt",
+    headline: receiptHeadline,
+    Body: ReceiptStep,
+  },
+  {
+    number: 5,
+    title: "Kaspa locks and pays the advance",
+    headline: advanceHeadline,
+    Body: AdvanceStep,
+  },
 ];
 
 /** The six steps, always listed: a step fills in when the case reaches it, never before. */
@@ -45,14 +66,19 @@ function Steps({ chosen, disclaimer, demo }: StepsProps) {
   const settling = view?.status === "ADVANCED" || view?.status === "REPAID" ? view : null;
   return (
     <div className="mt-10">
-      <Step number={1} title="Invoice" waiting="Pick one of the demo invoices above.">
+      <Step
+        number={1}
+        title="The supplier submits an invoice"
+        waiting="Pick one of the demo invoices above."
+      >
         {chosen && <InvoiceStep chosen={chosen} disclaimer={disclaimer} demo={demo} />}
       </Step>
-      {DECIDED_STEPS.map(({ number, title, Body }) => (
+      {DECIDED_STEPS.map(({ number, title, headline, Body }) => (
         <Step
           key={number}
           number={number}
           title={title}
+          headline={view ? headline(view) : undefined}
           waiting="Appears once the AI was asked for a decision."
         >
           {view && <Body view={view} demo={demo} />}
@@ -60,11 +86,37 @@ function Steps({ chosen, disclaimer, demo }: StepsProps) {
       ))}
       <Step
         number={6}
-        title="Repayment or expiry"
+        title="The debtor pays, or the deadline passes"
+        headline={settling ? settlementHeadline(settling) : undefined}
         waiting="Appears once the advance was paid to the supplier."
       >
         {settling && <SettlementStep view={settling} demo={demo} />}
       </Step>
+    </div>
+  );
+}
+
+/**
+ * Each invoice can be financed once (double-financing rule), so a second walk through the demo
+ * needs the data emptied. Offered on the mock ledger only, where nothing real is forgotten.
+ */
+function ResetButton({ demo }: { readonly demo: Demo }) {
+  return (
+    <div className="flex items-center gap-3">
+      {demo.refusal?.action === "reset" && (
+        <p role="alert" className="text-sm text-refused">
+          {demo.refusal.message}
+        </p>
+      )}
+      <button
+        type="button"
+        data-testid="reset-demo"
+        disabled={demo.busy !== null}
+        onClick={demo.resetData}
+        className="rounded-md border border-line px-3 py-1.5 text-sm text-muted hover:border-muted hover:text-text disabled:opacity-40"
+      >
+        {demo.busy === "reset" ? "Resetting…" : "Reset demo data"}
+      </button>
     </div>
   );
 }
@@ -83,13 +135,16 @@ export function DemoFlow({ apiToken, ledger, network, catalogue }: DemoFlowProps
   return (
     <main className="mx-auto max-w-5xl px-6 pb-24">
       <PageHeader title="Guided demo">
-        One invoice, from the document to the repayment. The AI proposes, the code decides, and no
-        fund moves without the receipt of that decision.
+        You are <strong>BatiPro</strong>, a construction SME. GrandGroupe will pay your invoice in
+        60 days, but you need the cash now. A financier advances 90 % today: an AI gives its
+        opinion, the rules decide, and Kaspa only releases the money for the exact amount and the
+        right company.
       </PageHeader>
       <ModeBar ledger={ledger} network={network} view={demo.view} />
-      <h2 className="mt-8 mb-3 text-xs tracking-widest text-muted uppercase">
-        Pick a demo invoice
-      </h2>
+      <div className="mt-8 mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xs tracking-widest text-muted uppercase">Pick a demo invoice</h2>
+        {ledger === "mock" && <ResetButton demo={demo} />}
+      </div>
       <CasePicker
         cases={catalogue.cases}
         picked={demo.picked}

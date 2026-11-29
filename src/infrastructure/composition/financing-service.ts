@@ -12,11 +12,15 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileCache } from "@/agents/research/research-cache";
 import { loadKaspaSdk, selectLedger } from "@/financing-ledger/index";
 import type { FinancingLedger } from "@/financing-ledger/types";
-import { InvoiceRegistry } from "@/governance/double-financing";
 import { CURRENT_POLICY, type GovernancePolicy } from "@/governance/policy";
 import { caseView } from "@/infrastructure/case-view";
 import { assessFromEnv, type AssessWiring } from "@/infrastructure/composition/assess";
 import { loadEnv } from "@/infrastructure/config/env";
+import { SqlCaseStore } from "@/infrastructure/database/case-store";
+import { type Database, openDatabase, resetDatabase } from "@/infrastructure/database/database";
+import { DomainError } from "@/infrastructure/errors";
+import { SqlInvoiceRegistry } from "@/infrastructure/database/invoice-registry";
+import { SqlMockBook } from "@/infrastructure/database/mock-book";
 import { createLogger } from "@/infrastructure/logger";
 import type { DecidedCase } from "@/workflows/decision";
 import { FinancingWorkflow } from "@/workflows/financing";
@@ -29,33 +33,58 @@ export interface FinancingService {
   readonly ledger: FinancingLedger;
   /** The rules every case of this process is decided under: shown next to what they capped. */
   readonly policy: GovernancePolicy;
+  /** Where the cases, the invoice registry and the mock ledger are kept. */
+  readonly database: Database;
 }
 
 /**
  * One ledger, one invoice registry, one case store and one workflow over them, from what the
- * environment says. Without HMAC_SECRET a key is drawn here: it lasts as long as the cases it
- * names, which are kept in memory, and no default secret has to exist in the repository.
+ * environment says, on the given database. Without HMAC_SECRET a key is drawn here, so no default
+ * secret has to exist in the repository: it lasts as long as the process.
+ *
+ * The database is opened by the caller, which owns it: the service of the process opens the one
+ * the environment names, and a test can close its own, or open the same file again to restart.
  */
-export async function buildFinancingService(wiring: AssessWiring): Promise<FinancingService> {
+export async function buildFinancingService(
+  wiring: AssessWiring,
+  database: Database,
+): Promise<FinancingService> {
   const { env, fetchImpl, now } = wiring;
   const ledger = await selectLedger({
     env,
     now,
     web: { fetch: fetchImpl, sleep },
     loadSdk: loadKaspaSdk,
+    mockBook: new SqlMockBook(database),
   });
   const policy = CURRENT_POLICY;
   const workflow = new FinancingWorkflow({
     ledger,
     policy,
     assess: assessFromEnv(wiring),
-    registry: new InvoiceRegistry(),
-    cases: new Map(),
+    registry: new SqlInvoiceRegistry(database),
+    cases: new SqlCaseStore(database),
     hmacSecret: env.HMAC_SECRET ?? randomBytes(HMAC_SECRET_BYTES).toString("hex"),
     now,
     random: randomBytes,
   });
-  return { workflow, ledger, policy };
+  return { workflow, ledger, policy, database };
+}
+
+/**
+ * Empties the demo data so every demo invoice can be submitted again. Only on the mock ledger: on
+ * Kaspa, forgetting a case would leave its locked funds with no case to release or refund them.
+ */
+export async function resetDemoData(): Promise<{ readonly reset: true }> {
+  const { ledger, database } = await financingService();
+  if (ledger.mode !== "mock") {
+    throw new DomainError(
+      "RESET_REFUSED",
+      "Demo data can only be reset on the mock ledger: on Kaspa, a forgotten case would strand its locked funds.",
+    );
+  }
+  await resetDatabase(database);
+  return { reset: true };
 }
 
 declare global {
@@ -64,11 +93,12 @@ declare global {
 }
 
 /**
- * The service of this server process, built at the first call.
+ * The service of this server process, built at the first call, on the database the environment
+ * names.
  *
  * This is the one deliberate process-wide holder of the application. The cases, the invoice
- * registry and the mock ledger live in memory, so two services would be two worlds: a case
- * opened by one route and unknown to the next, an invoice financed twice. A constant of this
+ * registry and the mock ledger are in the database, but the per-case lock of the workflow is in
+ * the process: two services would let two steps of one case run at once. A constant of this
  * module would not do: `next dev` evaluates the module again for each route it compiles, and a
  * production build may copy it into several bundles. `globalThis` is what all the copies share.
  *
@@ -77,15 +107,17 @@ declare global {
  */
 export function financingService(): Promise<FinancingService> {
   globalThis.nrnaFinancingService ??= Promise.resolve()
-    .then(() =>
-      buildFinancingService({
-        env: loadEnv(),
+    .then(async () => {
+      const env = loadEnv();
+      const wiring = {
+        env,
         fetchImpl: fetch,
         now: () => new Date(),
         cache: fileCache(),
         log: createLogger("financing"),
-      }),
-    )
+      };
+      return buildFinancingService(wiring, await openDatabase(env));
+    })
     .catch((failure: unknown) => {
       globalThis.nrnaFinancingService = undefined;
       throw failure;

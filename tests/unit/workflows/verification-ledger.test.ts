@@ -24,7 +24,7 @@ async function covenantCase() {
   const { records, receipt, advanced } = await advancedCase();
   const escrow = Escrow.parse({ ...advanced.escrow, mode: "covenant" });
   const onRecord: DecidedCase = { ...advanced, escrow };
-  return { records: { ...records, findCase: () => onRecord }, receipt, escrow };
+  return { records: { ...records, findCase: async () => onRecord }, receipt, escrow };
 }
 
 describe("checkReceipt and what the ledger shows", () => {
@@ -94,7 +94,7 @@ describe("checkReceipt and what the ledger shows", () => {
     const { records, receipt, advanced } = await advancedCase();
     const locked: DecidedCase = { ...advanced, status: "APPROVED", txids: {} };
 
-    const checks = await checkReceipt({ ...records, findCase: () => locked }, { receipt });
+    const checks = await checkReceipt({ ...records, findCase: async () => locked }, { receipt });
 
     expect(verdicts(checks)).toEqual({
       ...ALL_KEPT,

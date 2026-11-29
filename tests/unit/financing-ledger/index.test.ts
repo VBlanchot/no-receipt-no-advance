@@ -19,6 +19,10 @@ import {
   sdk,
   SUPPLIER,
 } from "../../fixtures/fake-kaspa";
+import { memoryMockBook } from "../../fixtures/database";
+
+/** The mock ledger is the default: it is handed a book, the Kaspa ledger ignores it. */
+const mockBook = await memoryMockBook();
 
 const now = () => new Date("2026-11-28T10:00:00Z");
 const WALLET = 2_000_000_000_000n;
@@ -76,7 +80,7 @@ describe("selectLedger on the default environment", () => {
   it("returns the offline mock ledger, without loading the Kaspa SDK", async () => {
     const { loadSdk } = offlineSdk();
 
-    const ledger = await selectLedger({ env: loadEnv({}), now, web: fakeWeb(), loadSdk });
+    const ledger = await selectLedger({ env: loadEnv({}), now, web: fakeWeb(), mockBook, loadSdk });
 
     expect(ledger).toBeInstanceOf(MockLedger);
     expect(ledger.mode).toBe("mock");
@@ -85,7 +89,7 @@ describe("selectLedger on the default environment", () => {
 
   it("gives the mock ledger the clock it was handed", async () => {
     const { loadSdk } = offlineSdk();
-    const ledger = await selectLedger({ env: loadEnv({}), now, web: fakeWeb(), loadSdk });
+    const ledger = await selectLedger({ env: loadEnv({}), now, web: fakeWeb(), mockBook, loadSdk });
     const receipt = receiptWith();
 
     const escrow = await ledger.lockFunds(receipt, DEADLINE);
@@ -95,7 +99,13 @@ describe("selectLedger on the default environment", () => {
   });
 
   it("builds a new ledger at every call: no instance is kept in the module", async () => {
-    const wiring = { env: loadEnv({}), now, web: fakeWeb(), loadSdk: offlineSdk().loadSdk };
+    const wiring = {
+      env: loadEnv({}),
+      now,
+      web: fakeWeb(),
+      mockBook,
+      loadSdk: offlineSdk().loadSdk,
+    };
 
     expect(await selectLedger(wiring)).not.toBe(await selectLedger(wiring));
   });
@@ -108,7 +118,7 @@ describe("selectLedger with LEDGER=kaspa", () => {
   it("refuses to start without the financier's key file, and says which variable is missing", async () => {
     const { loadSdk } = offlineSdk();
 
-    const starting = selectLedger({ env: kaspaEnv(), now, web: fakeWeb(), loadSdk });
+    const starting = selectLedger({ env: kaspaEnv(), now, web: fakeWeb(), mockBook, loadSdk });
 
     await expect(starting).rejects.toThrow(/LEDGER=kaspa needs KASPA_FINANCIER_KEY_FILE/);
     expect(loadSdk).not.toHaveBeenCalled();
@@ -118,7 +128,7 @@ describe("selectLedger with LEDGER=kaspa", () => {
     const { loadSdk } = offlineSdk();
     const env = kaspaEnv(join("keys", "financier.json"));
 
-    const starting = selectLedger({ env, now, web: fakeWeb(), loadSdk });
+    const starting = selectLedger({ env, now, web: fakeWeb(), mockBook, loadSdk });
 
     await expect(starting).rejects.toThrow(/inside the repository/);
     expect(loadSdk).not.toHaveBeenCalled();
@@ -132,7 +142,13 @@ describe("selectLedger with LEDGER=kaspa", () => {
       privateKey: PRIVATE_KEY,
     });
 
-    const starting = selectLedger({ env: kaspaEnv(keyFile), now, web: fakeWeb(), loadSdk });
+    const starting = selectLedger({
+      env: kaspaEnv(keyFile),
+      now,
+      web: fakeWeb(),
+      mockBook,
+      loadSdk,
+    });
 
     await expect(starting).rejects.toThrow(/not the key of its address/);
     expect(connections).toEqual([]);
@@ -146,7 +162,13 @@ describe("selectLedger with LEDGER=kaspa", () => {
       privateKey: PRIVATE_KEY,
     });
 
-    const ledger = await selectLedger({ env: kaspaEnv(keyFile), now, web: fakeWeb(), loadSdk });
+    const ledger = await selectLedger({
+      env: kaspaEnv(keyFile),
+      now,
+      web: fakeWeb(),
+      mockBook,
+      loadSdk,
+    });
     const escrow = await ledger.lockFunds(receiptWith(), DEADLINE);
 
     expect(ledger).toBeInstanceOf(KaspaLedger);
@@ -160,7 +182,7 @@ describe("selectLedger with LEDGER=kaspa", () => {
 
 describe("loadKaspaSdk", () => {
   it("is a loader selectLedger accepts: the vendored SDK has everything the Kaspa ledger calls", async () => {
-    const wiring = { env: loadEnv({}), now, web: fakeWeb(), loadSdk: loadKaspaSdk };
+    const wiring = { env: loadEnv({}), now, web: fakeWeb(), mockBook, loadSdk: loadKaspaSdk };
 
     // Compiled against the SDK's own typings; on the mock ledger nothing is loaded.
     expect((await selectLedger(wiring)).mode).toBe("mock");

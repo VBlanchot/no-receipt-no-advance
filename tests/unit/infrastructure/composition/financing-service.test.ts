@@ -48,7 +48,7 @@ describe("financingService, the service of the process", () => {
     const submitted = await first.workflow.submit(nominal.invoice, nominal.documentText);
 
     expect(second).toBe(first);
-    expect(second.workflow.getCase(submitted.id)).toBe(submitted);
+    expect(await second.workflow.getCase(submitted.id)).toEqual(submitted);
   });
 
   it("survives a new evaluation of its module, as `next dev` does between two routes", async () => {
@@ -86,7 +86,7 @@ describe("answerCase, the way out of every case", () => {
 
     expect(policy).toBe(CURRENT_POLICY);
     expect(view.governance.version).toBe(CURRENT_POLICY.version);
-    expect(workflow.getCase(view.id).status).toBe(view.status);
+    expect((await workflow.getCase(view.id)).status).toBe(view.status);
   });
 
   it("always says which ledger and which escrow mode the case runs on", async () => {

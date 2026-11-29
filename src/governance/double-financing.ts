@@ -1,9 +1,8 @@
 import type { Invoice } from "@/domain/entities";
-import { Refusal } from "@/domain/refusal";
 import { canonicalJson, sha256Hex } from "@/financing-ledger/receipt";
 
 /** What identifies an invoice (see Invoice): the amount, the date and the address do not. */
-type InvoiceKey = Pick<Invoice, "supplierSiren" | "number" | "debtorSiren">;
+export type InvoiceKey = Pick<Invoice, "supplierSiren" | "number" | "debtorSiren">;
 
 /**
  * invoiceId = SHA-256(JCS({ debtorSiren, number, supplierSiren })). JSON quotes and escapes each
@@ -22,31 +21,19 @@ export function invoiceId(invoice: InvoiceKey): string {
 }
 
 /**
- * Every invoice that entered a case. In memory, and built by whoever composes the application:
- * no global instance, so two tests or two tenants never share a registry.
+ * Every invoice that entered a case, built by whoever composes the application: no global
+ * instance, so two tests or two tenants never share a registry.
  */
-export class InvoiceRegistry {
-  readonly #ids = new Set<string>();
-
-  /** Checks and records in one call, so no caller can finance between the two. */
-  register(invoice: InvoiceKey): string {
-    const id = invoiceId(invoice);
-    if (this.#ids.has(id)) {
-      throw new Refusal(
-        "DOUBLE_FINANCING",
-        `Double financing refused: invoice ${id} is already registered.`,
-      );
-    }
-    this.#ids.add(id);
-    return id;
-  }
-
+export interface InvoiceRegistry {
+  /**
+   * Checks and records in one call, so no caller can finance between the two. Refuses with
+   * DOUBLE_FINANCING an invoice already registered, and returns its invoiceId otherwise.
+   */
+  register(invoice: InvoiceKey): Promise<string>;
   /**
    * For a registration whose case never opened (the risk model was unreachable): without this, a
    * passing outage would lock an honest invoice out for good. An invoice that got a decision,
    * even a refusal, is never released: it cannot be submitted again to draw a better answer.
    */
-  release(id: string): void {
-    this.#ids.delete(id);
-  }
+  release(id: string): Promise<void>;
 }

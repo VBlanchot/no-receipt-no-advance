@@ -11,7 +11,7 @@ interface CasePickerProps {
 
 const CARD = "rounded-md border p-4 text-left transition-colors disabled:opacity-40";
 
-/** The five invoices of the demo. Picking one starts its walkthrough from the first step. */
+/** The invoices of the demo. Picking one starts its walkthrough from the first step. */
 export function CasePicker({ cases, picked, locked, onPick }: CasePickerProps) {
   return (
     <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">

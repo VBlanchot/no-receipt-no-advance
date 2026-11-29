@@ -1,6 +1,7 @@
-// Replays the five demo cases through the risk agent on every model that can really be asked: the
+// Replays every demo case through the risk agent on every model that can really be asked: the
 // priced models of each provider whose API key is in the environment, and the chat models of a
-// local Ollama. It measures decision, score, proposed rate, tokens, cost and duration, and writes
+// local Ollama. It measures decision, score, proposed rate, whether the model reported the
+// injections governance's screen finds, tokens, cost and duration, and writes
 // docs/model-comparison.md from those measures.
 //
 //   npm run compare:models
